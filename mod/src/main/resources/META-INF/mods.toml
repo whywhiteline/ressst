@@ -1,0 +1,17 @@
+modLoader="javafml"
+loaderVersion="[47,)"
+license="MIT"
+
+[[mods]]
+modId="frostclient"
+version="1.0.0"
+displayName="Frost Client"
+description="Візуальний клієнт: меню, HUD, ефекти, KillAura, авто-тотем"
+displayTest="IGNORE_ALL_VERSION"
+
+[[dependencies.frostclient]]
+modId="minecraft"
+mandatory=true
+versionRange="[1.20.1,1.21)"
+ordering="NONE"
+side="CLIENT"
