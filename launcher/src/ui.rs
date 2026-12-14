@@ -37,6 +37,8 @@ pub struct App {
     /// Час старту анімацій відкриття та закриття.
     opened: Option<f64>,
     closing: Option<f64>,
+    tab_since: f64,
+    boosting: Option<mpsc::Receiver<Result<String, String>>>,
 }
 
 fn semi(size: f32) -> FontId {
@@ -110,6 +112,8 @@ impl App {
             minimize: false,
             opened: None,
             closing: None,
+            tab_since: 0.0,
+            boosting: None,
         };
         app.rescan();
         if fetch {
@@ -264,8 +268,37 @@ fn scenery(p: &Painter, r: Rect, t: f32) {
 }
 
 fn panel(p: &Painter, r: Rect) {
-    p.rect_filled(r, 18.0, Color32::from_rgba_unmultiplied(10, 17, 36, 215));
-    p.rect_stroke(r, 18.0, Stroke::new(1.0_f32, Color32::from_rgba_unmultiplied(140, 190, 255, 40)));
+    p.rect_filled(r.translate(vec2(0.0, 6.0)).expand(2.0), 22.0, Color32::from_black_alpha(45));
+    p.rect_filled(r, 20.0, Color32::from_rgba_unmultiplied(16, 28, 58, 188));
+    // м'який блик зверху
+    for i in 0..4 {
+        let strip = Rect::from_min_max(r.min + vec2(1.0, 1.0), pos2(r.right() - 1.0, r.top() + 14.0 + i as f32 * 8.0));
+        p.rect_filled(strip, Rounding { nw: 19.0, ne: 19.0, sw: 8.0, se: 8.0 }, Color32::from_white_alpha(2));
+    }
+    p.rect_stroke(r, 20.0, Stroke::new(1.0_f32, Color32::from_rgba_unmultiplied(170, 210, 255, 55)));
+    // відблиск біжить по верхньому краю
+    let t = p.ctx().input(|i| i.time) as f32;
+    let x = r.left() + 20.0 + (t * 0.18).fract() * (r.width() - 100.0);
+    p.line_segment([pos2(x, r.top() + 0.5), pos2(x + 60.0, r.top() + 0.5)], Stroke::new(1.5_f32, Color32::from_white_alpha(130)));
+}
+
+/// "Рідкі" краплі, що повільно міняють форму.
+fn liquid(p: &Painter, r: Rect, t: f32) {
+    for (k, color) in [(0.0f32, ACCENT), (1.0, VIOLET), (2.0, Color32::from_rgb(60, 220, 200))] {
+        let c = r.center()
+            + vec2((t * 0.21 + k * 2.1).cos() * r.width() * 0.33, (t * 0.17 + k * 1.7).sin() * r.height() * 0.3);
+        for layer in 0..14 {
+            let size = 118.0 - layer as f32 * 7.0;
+            let points = (0..48)
+                .map(|i| {
+                    let an = i as f32 / 48.0 * std::f32::consts::TAU;
+                    let wobble = 1.0 + 0.05 * (an * 2.0 + t * 1.1 + k).sin() + 0.025 * (an * 3.0 - t * 0.8).sin();
+                    c + vec2(an.cos(), an.sin()) * size * wobble
+                })
+                .collect();
+            p.add(egui::Shape::convex_polygon(points, color.gamma_multiply(0.012), Stroke::NONE));
+        }
+    }
 }
 
 /// Кнопка з плавним підсвічуванням.
@@ -362,18 +395,29 @@ impl App {
         p.rect_filled(side, Rounding { nw: 16.0, sw: 16.0, ne: 0.0, se: 0.0 }, Color32::from_rgb(8, 12, 26));
         p.text(side.min + vec2(26.0, 28.0), Align2::LEFT_TOP, "FROST", heavy(28.0), ACCENT);
         p.text(side.min + vec2(27.0, 61.0), Align2::LEFT_TOP, "C L I E N T", semi(11.0), MUTED);
+        let target = side.top() + 116.0 + self.tab as usize as f32 * 50.0;
+        let fast = ui.ctx().animate_value_with_time(ui.id().with("blob-fast"), target, 0.16);
+        let slow = ui.ctx().animate_value_with_time(ui.id().with("blob-slow"), target, 0.34);
+        let pill = Rect::from_min_max(
+            pos2(side.left() + 14.0, fast.min(slow)),
+            pos2(side.right() - 14.0, fast.max(slow) + 42.0),
+        );
+        p.rect_filled(pill.expand(2.0), 15.0, ACCENT.gamma_multiply(0.05));
+        p.rect_filled(pill, 13.0, ACCENT.gamma_multiply(0.14));
+        p.rect_stroke(pill, 13.0, Stroke::new(1.0_f32, alpha(ACCENT, 90)));
+        p.line_segment([pill.left_top() + vec2(14.0, 1.0), pill.right_top() + vec2(-14.0, 1.0)], Stroke::new(1.0_f32, Color32::from_white_alpha(80)));
         for (i, (tab, label)) in [(Tab::Home, "Головна"), (Tab::Skin, "Скін"), (Tab::Settings, "Налаштування")].into_iter().enumerate() {
             let r = Rect::from_min_size(side.min + vec2(14.0, 116.0 + i as f32 * 50.0), vec2(side.width() - 28.0, 42.0));
             let resp = ui.interact(r, ui.id().with(label), Sense::click());
             let active = self.tab == tab;
             let h = ui.ctx().animate_bool(resp.id, active || resp.hovered());
-            p.rect_filled(r, 11.0, alpha(ACCENT, (h * if active { 34.0 } else { 16.0 }) as u8));
-            if active {
-                p.rect_filled(Rect::from_min_size(r.min + vec2(0.0, 11.0), vec2(3.0, 20.0)), 2.0, ACCENT);
+            if !active {
+                p.rect_filled(r, 13.0, alpha(ACCENT, (h * 16.0) as u8));
             }
             p.text(r.left_center() + vec2(18.0, 0.0), Align2::LEFT_CENTER, label, semi(14.0), mix(MUTED, TEXT, h));
             if resp.on_hover_cursor(egui::CursorIcon::PointingHand).clicked() {
                 self.tab = tab;
+                self.tab_since = ui.input(|i| i.time);
                 self.rescan();
             }
         }
@@ -408,6 +452,7 @@ impl App {
         p.text(card.min + vec2(76.0, 43.0), Align2::LEFT_TOP, "Натисни, щоб змінити скін", regular(11.0), MUTED);
         if ui.interact(card, ui.id().with("card"), Sense::click()).on_hover_cursor(egui::CursorIcon::PointingHand).clicked() {
             self.tab = Tab::Skin;
+            self.tab_since = ui.input(|i| i.time);
         }
 
         let mut x = o.x + 40.0;
@@ -516,7 +561,21 @@ impl App {
         if slider.changed() {
             game::save_config(&self.cfg);
         }
-        p.text(o + vec2(0.0, 380.0), Align2::LEFT_TOP, "У грі: Insert — меню, R — KillAura, C — зум", regular(12.0), MUTED);
+        p.text(o + vec2(0.0, 362.0), Align2::LEFT_TOP, "Моди швидкодії (Embeddium та інші) дають набагато більше FPS", semi(12.0), MUTED);
+        let label = if self.boosting.is_some() { "Качаю…" } else { "Встановити моди на FPS" };
+        if button(ui, Rect::from_min_size(o + vec2(0.0, 384.0), vec2(260.0, 40.0)), label, true) && self.boosting.is_none() {
+            let (tx, rx) = mpsc::channel();
+            let (dir, ctx) = (PathBuf::from(&self.cfg.dir), ui.ctx().clone());
+            std::thread::spawn(move || {
+                let _ = tx.send(crate::boost::install(&game::instance_dir(&dir)));
+                ctx.request_repaint();
+            });
+            self.boosting = Some(rx);
+            self.status = ("Качаю моди з Modrinth…".into(), MUTED);
+        }
+        let galley = p.layout(self.status.0.clone(), semi(12.0), self.status.1, w - 280.0);
+        p.galley(o + vec2(276.0, 396.0), galley, self.status.1);
+        p.text(o + vec2(0.0, 440.0), Align2::LEFT_TOP, "У грі: Insert — меню, R — KillAura, C — зум", regular(12.0), MUTED);
     }
 }
 
@@ -544,6 +603,13 @@ impl eframe::App for App {
             })
             .clone();
         let t = ctx.input(|i| i.time) as f32;
+        if let Some(result) = self.boosting.as_ref().and_then(|rx| rx.try_recv().ok()) {
+            self.boosting = None;
+            self.status = match result {
+                Ok(msg) => (msg, GOOD),
+                Err(e) => (e, BAD),
+            };
+        }
         if std::mem::take(&mut self.minimize) {
             ctx.send_viewport_cmd(egui::ViewportCommand::Minimized(true));
         }
@@ -574,13 +640,20 @@ impl eframe::App for App {
             let side = Rect::from_min_size(full.min, vec2(200.0, full.height()));
             let main = Rect::from_min_max(pos2(side.right(), full.top()), full.max);
             scenery(&ui.painter().with_clip_rect(main), main, t);
+            liquid(&ui.painter().with_clip_rect(main), main, t);
             self.sidebar(ui, side);
             self.titlebar(ui, full);
+            let k = (((now - self.tab_since) / 0.4) as f32).clamp(0.0, 1.0);
+            let k = 1.0 - (1.0 - k).powi(3);
+            let page = main.translate(vec2(0.0, (1.0 - k) * 26.0));
+            let before = shown;
+            ui.set_opacity(before * k);
             match self.tab {
-                Tab::Home => self.home(ui, &tex, main, t),
-                Tab::Skin => self.skin_tab(ui, &tex, main, t),
-                Tab::Settings => self.settings_tab(ui, main),
+                Tab::Home => self.home(ui, &tex, page, t),
+                Tab::Skin => self.skin_tab(ui, &tex, page, t),
+                Tab::Settings => self.settings_tab(ui, page),
             }
+            ui.set_opacity(before);
         });
         ctx.request_repaint_after(std::time::Duration::from_millis(16));
     }
