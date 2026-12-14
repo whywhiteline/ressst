@@ -15,7 +15,11 @@ import java.util.List;
 import java.util.Locale;
 
 public final class Hud {
-    private static final int PANEL = 0x90081020;
+    private static final java.util.Map<String, Float> SLIDE = new java.util.HashMap<>();
+    private static float targetFade;
+    private static float shownHealth;
+    private static LivingEntity lastTarget;
+    private static long lastFrame;
 
     public static int accent(int offset) {
         if (!Settings.INSTANCE.rainbow) return 0xFF5AB4FF;
@@ -39,43 +43,55 @@ public final class Hud {
         if (!s.hud) return;
         if (s.keystrokes) Extras.keystrokes(g);
         if (s.radar) Finder.radar(g);
-        if (s.chestEsp && s.chestContents && mc.screen == null) ChestMemory.render(g);
+        if (s.chestLabel && mc.screen == null) ChestMemory.render(g);
         if (s.deathPoint) Extras.deathText(g);
         Font font = mc.font;
+        long now = System.nanoTime();
+        float dt = Math.min(0.1f, (now - lastFrame) / 1e9f);
+        lastFrame = now;
 
         // водяний знак
         String title = "FROST CLIENT";
         PlayerInfo info = p.connection.getPlayerInfo(p.getUUID());
         String stats = mc.getFps() + " fps  |  " + (info == null ? 0 : info.getLatency()) + " ms";
         int boxW = Math.max(font.width(title), font.width(stats)) + 14;
-        g.fill(4, 4, 4 + boxW, 30, PANEL);
-        g.fill(4, 4, 6, 30, accent(0));
+        Ui.glass(g, 4, 4, boxW, 26, accent(0));
         g.drawString(font, title, 11, 8, accent(0));
         g.drawString(font, stats, 11, 19, 0xFFC8D4E6);
 
-        // список увімкнених функцій праворуч
-        List<String> on = new ArrayList<>();
-        if (s.killAura) on.add("KillAura");
-        if (s.xray) on.add("XRay");
-        if (s.playerEsp) on.add("PlayerESP");
-        if (s.chestEsp) on.add("ChestESP");
-        if (s.fpsBoost) on.add("FPSBoost");
-        if (s.autoTotem) on.add("AutoTotem");
-        if (s.autoSprint) on.add("AutoSprint");
-        if (s.snow) on.add("Snow");
-        if (s.blackSky) on.add("BlackSky");
-        if (s.fullbright) on.add("Fullbright");
-        if (s.noRain) on.add("NoRain");
-        if (s.forceNight) on.add("Night");
-        if (s.trail) on.add("Trail");
-        on.sort(Comparator.comparingInt((String name) -> font.width(name)).reversed());
-        int y = 4;
-        for (int i = 0; i < on.size(); i++) {
-            int tw = font.width(on.get(i));
-            g.fill(w - tw - 12, y, w - 2, y + 12, PANEL);
-            g.fill(w - 2, y, w, y + 12, accent(i));
-            g.drawString(font, on.get(i), w - tw - 7, y + 2, accent(i));
-            y += 12;
+        // список функцій праворуч: кожна виїжджає та зникає плавно
+        java.util.Map<String, Boolean> modules = new java.util.LinkedHashMap<>();
+        modules.put("KillAura", s.killAura);
+        modules.put("XRay", s.xray);
+        modules.put("PlayerESP", s.playerEsp);
+        modules.put("ChestESP", s.chestEsp);
+        modules.put("FPSBoost", s.fpsBoost);
+        modules.put("AutoTotem", s.autoTotem);
+        modules.put("AutoSprint", s.autoSprint);
+        modules.put("Snow", s.snow);
+        modules.put("BlackSky", s.blackSky);
+        modules.put("Fullbright", s.fullbright);
+        modules.put("NoRain", s.noRain);
+        modules.put("Night", s.forceNight);
+        modules.put("Trail", s.trail);
+        List<String> names = new ArrayList<>(modules.keySet());
+        names.sort(Comparator.comparingInt((String name) -> font.width(name)).reversed());
+        float y = 4;
+        int index = 0;
+        for (String name : names) {
+            float a = Ui.approach(SLIDE.getOrDefault(name, 0f), modules.get(name) ? 1f : 0f, dt, 11f);
+            SLIDE.put(name, a);
+            if (a < 0.03f) continue;
+            int tw = font.width(name);
+            int x = w - 3 - (int) ((tw + 12) * a);
+            int iy = (int) y;
+            int color = accent(index++);
+            g.drawManaged(() -> {
+                Ui.round(g, x, iy, tw + 12, 12, 5, 0xA00A1226);
+                Ui.round(g, x + tw + 8, iy + 2, 2, 8, 1, color);
+            });
+            g.drawString(font, name, x + 5, iy + 2, color);
+            y += 13 * a;
         }
 
         // координати, тотеми, міцність броні
@@ -93,19 +109,28 @@ public final class Hud {
             ax += 18;
         }
 
-        if (s.targetHud && Combat.target != null && Combat.target.isAlive()) {
-            targetHud(g, font, Combat.target, w / 2 + 14, h / 2 + 14);
+        boolean has = s.targetHud && Combat.target != null && Combat.target.isAlive();
+        if (has) {
+            if (lastTarget != Combat.target) shownHealth = Combat.target.getHealth();
+            lastTarget = Combat.target;
+        }
+        targetFade = Ui.approach(targetFade, has ? 1f : 0f, dt, 10f);
+        if (targetFade > 0.05f && lastTarget != null) {
+            shownHealth = Ui.approach(shownHealth, lastTarget.getHealth(), dt, 8f);
+            targetHud(g, font, lastTarget, w / 2 + 14 + (int) ((1f - targetFade) * 24), h / 2 + 14);
         }
     }
 
     private static void targetHud(GuiGraphics g, Font font, LivingEntity t, int x, int y) {
         String name = t.getName().getString();
-        int width = Math.max(110, font.width(name) + 12);
-        float ratio = Mth.clamp(t.getHealth() / t.getMaxHealth(), 0f, 1f);
-        g.fill(x, y, x + width, y + 34, PANEL);
-        g.drawString(font, name, x + 6, y + 5, 0xFFFFFFFF);
-        g.drawString(font, String.format(Locale.ROOT, "%.1f HP", t.getHealth()), x + 6, y + 16, 0xFFC8D4E6);
-        g.fill(x + 6, y + 27, x + width - 6, y + 30, 0xFF25314A);
-        g.fill(x + 6, y + 27, x + 6 + (int) ((width - 12) * ratio), y + 30, accent(0));
+        int width = Math.max(110, font.width(name) + 16);
+        float ratio = Mth.clamp(shownHealth / t.getMaxHealth(), 0f, 1f);
+        Ui.glass(g, x, y, width, 36, accent(0));
+        g.drawString(font, name, x + 8, y + 6, 0xFFFFFFFF);
+        g.drawString(font, String.format(Locale.ROOT, "%.1f HP", t.getHealth()), x + 8, y + 17, 0xFFC8D4E6);
+        g.drawManaged(() -> {
+            Ui.round(g, x + 8, y + 28, width - 16, 4, 2, 0xFF25314A);
+            Ui.round(g, x + 8, y + 28, (int) ((width - 16) * ratio), 4, 2, accent(0));
+        });
     }
 }

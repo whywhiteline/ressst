@@ -47,7 +47,10 @@ public final class Settings {
             "minecraft:diamond_ore", "minecraft:deepslate_diamond_ore", "minecraft:ancient_debris"));
     public boolean playerEsp = false;
     public boolean chestEsp = false;
-    public boolean chestContents = true;
+    public boolean chestLabel = true;
+    public java.util.List<String> myChests = new java.util.ArrayList<>();
+    public boolean fpsUltra = false;
+    public double boostDistance = 4;
     public boolean tracers = false;
     public boolean radar = false;
     // додатково

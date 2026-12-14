@@ -36,7 +36,7 @@ public final class Visuals {
                     p.getX() + (random.nextDouble() - 0.5) * 0.4, p.getY() + 0.15,
                     p.getZ() + (random.nextDouble() - 0.5) * 0.4, 0, 0.01, 0);
         }
-        if (s.noRain) {
+        if (s.noRain || s.fpsBoost) {
             mc.level.setRainLevel(0f);
             mc.level.setThunderLevel(0f);
         }

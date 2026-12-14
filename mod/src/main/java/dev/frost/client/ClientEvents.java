@@ -5,12 +5,14 @@ import net.minecraftforge.client.event.InputEvent;
 import net.minecraftforge.client.event.RenderGuiEvent;
 import net.minecraftforge.client.event.RenderGuiOverlayEvent;
 import net.minecraftforge.client.event.RenderLivingEvent;
+import net.minecraftforge.client.event.RenderNameTagEvent;
 import net.minecraftforge.client.gui.overlay.VanillaGuiOverlay;
 import net.minecraftforge.client.event.RenderLevelStageEvent;
 import net.minecraftforge.client.event.ViewportEvent;
 import net.minecraftforge.event.TickEvent;
 import net.minecraftforge.event.entity.player.AttackEntityEvent;
 import net.minecraftforge.event.entity.player.PlayerInteractEvent;
+import net.minecraftforge.eventbus.api.Event;
 import net.minecraftforge.eventbus.api.SubscribeEvent;
 
 public class ClientEvents {
@@ -48,7 +50,7 @@ public class ClientEvents {
 
     @SubscribeEvent
     public void onUseBlock(PlayerInteractEvent.RightClickBlock event) {
-        if (event.getLevel().isClientSide()) ChestMemory.clicked(event.getPos());
+        if (event.getLevel().isClientSide()) ChestMemory.clicked(event.getPos(), event.getFace(), event.getItemStack());
     }
 
     @SubscribeEvent
@@ -70,7 +72,11 @@ public class ClientEvents {
 
     @SubscribeEvent
     public void onCrosshair(RenderGuiOverlayEvent.Pre event) {
-        if (Settings.INSTANCE.crosshair && event.getOverlay().id().equals(VanillaGuiOverlay.CROSSHAIR.id())) {
+        Settings s = Settings.INSTANCE;
+        if (s.fpsBoost && s.fpsUltra && event.getOverlay().id().equals(VanillaGuiOverlay.VIGNETTE.id())) {
+            event.setCanceled(true);
+        }
+        if (s.crosshair && event.getOverlay().id().equals(VanillaGuiOverlay.CROSSHAIR.id())) {
             event.setCanceled(true);
         }
     }
@@ -78,6 +84,11 @@ public class ClientEvents {
     @SubscribeEvent
     public void onClick(InputEvent.MouseButton.Pre event) {
         if (event.getAction() == 1 && Minecraft.getInstance().screen == null) Extras.click(event.getButton());
+    }
+
+    @SubscribeEvent
+    public void onNameTag(RenderNameTagEvent event) {
+        if (Settings.INSTANCE.fpsBoost && Settings.INSTANCE.fpsUltra) event.setResult(Event.Result.DENY);
     }
 
     @SubscribeEvent

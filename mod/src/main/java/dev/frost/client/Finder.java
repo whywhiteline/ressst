@@ -65,7 +65,7 @@ public final class Finder {
         if (timer-- <= 0) {
             timer = 20;
             chests.clear();
-            if (s.chestEsp || s.radar) scanChests(mc);
+            if (s.chestEsp || s.radar || s.chestLabel) scanChests(mc);
         }
     }
 
@@ -203,8 +203,9 @@ public final class Finder {
         if (s.chestEsp) {
             for (BlockPos pos : chests) {
                 AABB b = new AABB(pos).deflate(0.06);
-                box(buf, m, b, 0xFFA020);
-                if (s.tracers) line(buf, m, from, b.getCenter(), 0xFFA020);
+                int tint = ChestMemory.color(pos);
+                box(buf, m, b, tint);
+                if (s.tracers) line(buf, m, from, b.getCenter(), tint);
             }
         }
         if (s.playerEsp) {
@@ -274,8 +275,8 @@ public final class Finder {
         g.drawString(mc.font, "Скрині: " + chests.size(), 6, y, Hud.accent(2));
         y += 10;
         for (BlockPos pos : chests.subList(0, Math.min(5, chests.size()))) {
-            g.drawString(mc.font, row(mc, pos.getX() + " " + pos.getY() + " " + pos.getZ(), Vec3.atCenterOf(pos)),
-                    6, y, 0xFFFFC060);
+            g.drawString(mc.font, row(mc, ChestMemory.label(pos), Vec3.atCenterOf(pos)),
+                    6, y, 0xFF000000 | ChestMemory.color(pos));
             y += 10;
         }
     }

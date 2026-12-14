@@ -12,6 +12,10 @@ import java.util.Map;
 /** Ставить мінімальну графіку, а при вимкненні повертає як було. */
 public final class FpsBoost {
     public static void tick(Minecraft mc, Settings s) {
+        // ультра: прибираємо всі частинки, поки вони не накопичились
+        if (s.fpsBoost && s.fpsUltra && mc.level != null && mc.level.getGameTime() % 5 == 0) {
+            mc.particleEngine.setLevel(mc.level);
+        }
         Options o = mc.options;
         if (s.fpsBoost && s.savedVideo == null) {
             Map<String, String> old = new HashMap<>();
@@ -28,7 +32,7 @@ public final class FpsBoost {
             s.savedVideo = old;
             Settings.save();
 
-            o.renderDistance().set(4);
+            o.renderDistance().set((int) s.boostDistance);
             o.simulationDistance().set(5);
             o.entityDistanceScaling().set(0.5); // мінімум гри
             o.particles().set(ParticleStatus.MINIMAL);
@@ -39,6 +43,8 @@ public final class FpsBoost {
             o.enableVsync().set(false);
             o.framerateLimit().set(260);
             mc.levelRenderer.allChanged();
+        } else if (s.fpsBoost && mc.screen == null && o.renderDistance().get() != (int) s.boostDistance) {
+            o.renderDistance().set((int) s.boostDistance); // повзунок змінили під час буста
         } else if (!s.fpsBoost && s.savedVideo != null) {
             Map<String, String> old = s.savedVideo;
             o.renderDistance().set(Integer.parseInt(old.get("render")));
