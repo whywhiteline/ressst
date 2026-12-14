@@ -47,6 +47,11 @@ public final class Finder {
     private static final Set<Block> wanted = new HashSet<>();
     private static List<String> wantedIds = new ArrayList<>();
 
+    /** Позиції знайдених скринь, найближчі першими. */
+    public static List<BlockPos> chests() {
+        return chests;
+    }
+
     public static void reset() {
         ChestMemory.reset();
         blocks = new ArrayList<>();
