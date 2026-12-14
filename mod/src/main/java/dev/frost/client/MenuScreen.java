@@ -68,6 +68,7 @@ public class MenuScreen extends Screen {
                 toggle("ESP гравців", () -> s.playerEsp, v -> s.playerEsp = v),
                 toggle("ESP скринь", () -> s.chestEsp, v -> s.chestEsp = v),
                 toggle("Чия скриня", () -> s.chestLabel, v -> s.chestLabel = v),
+                action("3D скриня", () -> minecraft.setScreen(new ChestViewScreen(this))),
                 toggle("Лінії до цілей", () -> s.tracers, v -> s.tracers = v),
                 toggle("Список поруч", () -> s.radar, v -> s.radar = v),
                 toggle("Точка смерті", () -> s.deathPoint, v -> s.deathPoint = v))));

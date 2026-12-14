@@ -41,10 +41,24 @@ public final class Hud {
         }
         if (s.crosshair && mc.screen == null) Extras.crosshair(g);
         if (!s.hud) return;
-        if (s.keystrokes) Extras.keystrokes(g);
-        if (s.radar) Finder.radar(g);
-        if (s.chestLabel && mc.screen == null) ChestMemory.render(g);
-        if (s.deathPoint) Extras.deathText(g);
+        if (s.keystrokes) {
+            Layout.begin(g, "keys", w - 68, h - 92, 62, 83);
+            Extras.keystrokes(g);
+            Layout.end(g);
+        }
+        if (s.radar) {
+            Layout.begin(g, "radar", 4, 34, 160, 128);
+            Finder.radar(g);
+            Layout.end(g);
+        }
+        Layout.frame();
+        if (s.chestLabel && (mc.screen == null || Layout.editing())) ChestMemory.render(g);
+        if (s.deathPoint && (Extras.death() != null || Layout.editing())) {
+            Layout.begin(g, "death", 6, h - 36, 150, 11);
+            if (Extras.death() != null) Extras.deathText(g);
+            else g.drawString(mc.font, "Смерть: x y z", 6, h - 34, 0xFFFF9090);
+            Layout.end(g);
+        }
         Font font = mc.font;
         long now = System.nanoTime();
         float dt = Math.min(0.1f, (now - lastFrame) / 1e9f);
@@ -55,9 +69,11 @@ public final class Hud {
         PlayerInfo info = p.connection.getPlayerInfo(p.getUUID());
         String stats = mc.getFps() + " fps  |  " + (info == null ? 0 : info.getLatency()) + " ms";
         int boxW = Math.max(font.width(title), font.width(stats)) + 14;
+        Layout.begin(g, "logo", 4, 4, boxW, 26);
         Ui.glass(g, 4, 4, boxW, 26, accent(0));
         g.drawString(font, title, 11, 8, accent(0));
         g.drawString(font, stats, 11, 19, 0xFFC8D4E6);
+        Layout.end(g);
 
         // список функцій праворуч: кожна виїжджає та зникає плавно
         java.util.Map<String, Boolean> modules = new java.util.LinkedHashMap<>();
@@ -76,6 +92,15 @@ public final class Hud {
         modules.put("Trail", s.trail);
         List<String> names = new ArrayList<>(modules.keySet());
         names.sort(Comparator.comparingInt((String name) -> font.width(name)).reversed());
+        int widest = 0;
+        int count = 0;
+        for (String name : names) {
+            if (modules.get(name)) {
+                widest = Math.max(widest, font.width(name) + 14);
+                count++;
+            }
+        }
+        Layout.begin(g, "modules", w - Math.max(widest, 60) - 2, 4, Math.max(widest, 60) + 2, Math.max(1, count) * 13);
         float y = 4;
         int index = 0;
         for (String name : names) {
@@ -93,13 +118,17 @@ public final class Hud {
             g.drawString(font, name, x + 5, iy + 2, color);
             y += 13 * a;
         }
+        Layout.end(g);
 
         // координати, тотеми, міцність броні
         int totems = p.getInventory().countItem(Items.TOTEM_OF_UNDYING);
         String pos = String.format(Locale.ROOT, "XYZ %.1f / %.1f / %.1f  %s",
                 p.getX(), p.getY(), p.getZ(), p.getDirection().getName().toUpperCase(Locale.ROOT));
+        Layout.begin(g, "info", 6, h - 25, Math.max(font.width(pos), 60), 23);
         g.drawString(font, pos, 6, h - 12, 0xFFE0ECFA);
         g.drawString(font, "Тотеми: " + totems, 6, h - 23, totems > 0 ? 0xFFFFD35A : 0xFFFF6B6B);
+        Layout.end(g);
+        Layout.begin(g, "armor", w / 2 + 96, h - 20, 72, 18);
         int ax = w / 2 + 96;
         for (int i = 3; i >= 0; i--) {
             var stack = p.getInventory().armor.get(i);
@@ -108,17 +137,25 @@ public final class Hud {
             g.renderItemDecorations(font, stack, ax, h - 20);
             ax += 18;
         }
+        Layout.end(g);
 
         boolean has = s.targetHud && Combat.target != null && Combat.target.isAlive();
         if (has) {
             if (lastTarget != Combat.target) shownHealth = Combat.target.getHealth();
             lastTarget = Combat.target;
         }
-        targetFade = Ui.approach(targetFade, has ? 1f : 0f, dt, 10f);
-        if (targetFade > 0.05f && lastTarget != null) {
-            shownHealth = Ui.approach(shownHealth, lastTarget.getHealth(), dt, 8f);
-            targetHud(g, font, lastTarget, w / 2 + 14 + (int) ((1f - targetFade) * 24), h / 2 + 14);
+        boolean sample = s.targetHud && Layout.editing(); // зразок для перетягування
+        targetFade = Ui.approach(targetFade, has || sample ? 1f : 0f, dt, 10f);
+        LivingEntity shown = sample ? p : lastTarget;
+        if (targetFade > 0.05f && shown != null) {
+            shownHealth = Ui.approach(shownHealth, shown.getHealth(), dt, 8f);
+            int tx = w / 2 + 14 + (int) ((1f - targetFade) * 24);
+            int tw = Math.max(110, font.width(shown.getName().getString()) + 16);
+            Layout.begin(g, "target", tx, h / 2 + 50, tw, 36);
+            targetHud(g, font, shown, tx, h / 2 + 50);
+            Layout.end(g);
         }
+        Layout.outlines(g);
     }
 
     private static void targetHud(GuiGraphics g, Font font, LivingEntity t, int x, int y) {

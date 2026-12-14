@@ -52,6 +52,11 @@ public final class Finder {
         return chests;
     }
 
+    public static void rescan(Minecraft mc) {
+        chests.clear();
+        scanChests(mc);
+    }
+
     public static void reset() {
         ChestMemory.reset();
         blocks = new ArrayList<>();

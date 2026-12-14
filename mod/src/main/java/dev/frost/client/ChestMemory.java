@@ -16,9 +16,11 @@ import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.ChestBlock;
 import net.minecraft.world.level.block.EnderChestBlock;
 import net.minecraft.world.level.block.ShulkerBoxBlock;
+import net.minecraft.world.level.block.TrappedChestBlock;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.entity.RandomizableContainerBlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.block.state.properties.ChestType;
 
 import java.util.HashMap;
 import java.util.List;
@@ -179,23 +181,41 @@ public final class ChestMemory {
         return kind(pos).label;
     }
 
+    /** "Звичайна скриня · подвійна" тощо: це видно з самого блока. */
+    public static String describe(BlockPos pos) {
+        BlockState state = Minecraft.getInstance().level.getBlockState(pos);
+        Block block = state.getBlock();
+        if (block instanceof EnderChestBlock) return "Ендер-скриня";
+        if (block instanceof ShulkerBoxBlock) return "Шалкер";
+        if (block instanceof BarrelBlock) return "Бочка";
+        if (!(block instanceof ChestBlock)) return "Сховище";
+        String name = block instanceof TrappedChestBlock ? "Скриня-пастка" : "Звичайна скриня";
+        return name + (state.getValue(ChestBlock.TYPE) == ChestType.SINGLE ? " · одинарна" : " · подвійна");
+    }
+
     /** Маленька плашка під прицілом, що плавно зʼявляється. */
     public static void render(GuiGraphics g) {
         Minecraft mc = Minecraft.getInstance();
+        boolean editing = Layout.editing(); // при відкритому чаті показуємо зразок, щоб було що тягнути
         BlockPos pos = Finder.lookedChest(mc);
         long now = System.nanoTime();
         float dt = Math.min(0.1f, (now - lastFrame) / 1e9f);
         lastFrame = now;
-        fade = Ui.approach(fade, pos == null ? 0f : 1f, dt, 12f);
-        if (pos == null || fade < 0.05f) return;
+        fade = Ui.approach(fade, pos == null && !editing ? 0f : 1f, dt, 12f);
+        if (fade < 0.05f || (pos == null && !editing)) return;
 
-        Kind kind = kind(pos);
-        String text = kind.label + "  " + (int) Math.sqrt(pos.distSqr(mc.player.blockPosition())) + " м";
-        int w = mc.font.width(text) + 22;
+        Kind kind = pos == null ? Kind.UNKNOWN : kind(pos);
+        String type = pos == null ? "Звичайна скриня · одинарна" : describe(pos);
+        String owner = pos == null ? "зразок плашки"
+                : kind.label + " · " + (int) Math.sqrt(pos.distSqr(mc.player.blockPosition())) + " м";
+        int w = Math.max(mc.font.width(type), mc.font.width(owner)) + 24;
         int x = g.guiWidth() / 2 - w / 2;
         int y = g.guiHeight() / 2 + 18 + (int) ((1f - fade) * 8);
-        Ui.glass(g, x, y, w, 16, kind.color);
-        Ui.round(g, x + 6, y + 5, 6, 6, 3, 0xFF000000 | kind.color);
-        g.drawString(mc.font, text, x + 16, y + 4, 0xFFFFFFFF);
+        Layout.begin(g, "chest", x, y, w, 27);
+        Ui.glass(g, x, y, w, 27, kind.color);
+        Ui.round(g, x + 6, y + 6, 6, 6, 3, 0xFF000000 | kind.color);
+        g.drawString(mc.font, type, x + 16, y + 5, 0xFFFFFFFF);
+        g.drawString(mc.font, owner, x + 16, y + 16, 0xFFB8C6E0);
+        Layout.end(g);
     }
 }

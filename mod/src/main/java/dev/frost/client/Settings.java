@@ -48,6 +48,8 @@ public final class Settings {
     public boolean playerEsp = false;
     public boolean chestEsp = false;
     public boolean chestLabel = true;
+    /** Зсуви елементів HUD, перетягнутих при відкритому чаті. */
+    public java.util.Map<String, int[]> hudPos = new java.util.HashMap<>();
     public java.util.List<String> myChests = new java.util.ArrayList<>();
     public boolean fpsUltra = false;
     public double boostDistance = 4;

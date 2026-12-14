@@ -1,6 +1,7 @@
 package dev.frost.client;
 
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.screens.ChatScreen;
 import net.minecraftforge.client.event.InputEvent;
 import net.minecraftforge.client.event.RenderGuiEvent;
 import net.minecraftforge.client.event.RenderGuiOverlayEvent;
@@ -8,6 +9,7 @@ import net.minecraftforge.client.event.RenderLivingEvent;
 import net.minecraftforge.client.event.RenderNameTagEvent;
 import net.minecraftforge.client.gui.overlay.VanillaGuiOverlay;
 import net.minecraftforge.client.event.RenderLevelStageEvent;
+import net.minecraftforge.client.event.ScreenEvent;
 import net.minecraftforge.client.event.ViewportEvent;
 import net.minecraftforge.event.TickEvent;
 import net.minecraftforge.event.entity.player.AttackEntityEvent;
@@ -89,6 +91,27 @@ public class ClientEvents {
     @SubscribeEvent
     public void onNameTag(RenderNameTagEvent event) {
         if (Settings.INSTANCE.fpsBoost && Settings.INSTANCE.fpsUltra) event.setResult(Event.Result.DENY);
+    }
+
+    // перетягування HUD, поки відкритий чат
+    @SubscribeEvent
+    public void onHudPress(ScreenEvent.MouseButtonPressed.Pre event) {
+        if (event.getScreen() instanceof ChatScreen
+                && Layout.press(event.getMouseX(), event.getMouseY(), event.getButton())) {
+            event.setCanceled(true);
+        }
+    }
+
+    @SubscribeEvent
+    public void onHudDrag(ScreenEvent.MouseDragged.Pre event) {
+        if (event.getScreen() instanceof ChatScreen && Layout.drag(event.getMouseX(), event.getMouseY())) {
+            event.setCanceled(true);
+        }
+    }
+
+    @SubscribeEvent
+    public void onHudRelease(ScreenEvent.MouseButtonReleased.Pre event) {
+        if (Layout.release()) event.setCanceled(true);
     }
 
     @SubscribeEvent
