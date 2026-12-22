@@ -150,10 +150,10 @@ mod tests {
     #[test]
     fn fills_missing_oculus_settings_but_preserves_user_selection() {
         let dir = std::env::temp_dir().join(format!("frost-oculus-{}", std::process::id()));
-        fs::create_dir_all(&dir).unwrap();
-        fs::write(dir.join("oculus.properties"), "shaderPack=\nenableShaders=false\ncustomOption=keep\n").unwrap();
+        fs::create_dir_all(dir.join("config")).unwrap();
+        fs::write(dir.join("config/oculus.properties"), "shaderPack=\nenableShaders=false\ncustomOption=keep\n").unwrap();
         configure_oculus(&dir, "MakeUp.zip").unwrap();
-        let result = fs::read_to_string(dir.join("oculus.properties")).unwrap();
+        let result = fs::read_to_string(dir.join("config/oculus.properties")).unwrap();
         assert!(result.contains("shaderPack=MakeUp.zip"));
         assert!(result.contains("enableShaders=false"));
         assert!(result.contains("customOption=keep"));
