@@ -1,7 +1,9 @@
 #![cfg_attr(all(windows, not(debug_assertions)), windows_subsystem = "windows")]
 mod boost;
 mod game;
+mod launch;
 mod skin;
+mod shaders;
 mod ui;
 
 fn main() -> eframe::Result {
