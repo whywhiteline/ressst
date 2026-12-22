@@ -1,4 +1,4 @@
-//! Робота з папкою .minecraft і запуск офіційного лаунчера.
+//! Minecraft folder setup and external launcher integration.
 use crate::skin::Skin;
 use std::{fs, path::{Path, PathBuf}};
 
@@ -22,9 +22,9 @@ fn config_path() -> PathBuf {
 pub struct Config {
     pub nick: String,
     pub dir: String,
-    /// exe лаунчера Minecraft, яким ти граєш (порожньо = офіційний)
+    /// Custom Minecraft launcher executable (empty = official launcher).
     pub launcher: String,
-    /// скільки ГБ памʼяті дати грі (профіль офіційного лаунчера)
+    /// Memory in GB for the official launcher profile.
     pub ram: u32,
 }
 
@@ -47,7 +47,7 @@ pub fn save_config(c: &Config) {
     let _ = fs::write(path, v.to_string());
 }
 
-/// Останній нік з usercache.json (паролі й токени не читаються).
+/// Last nickname from usercache.json (passwords and tokens are never read).
 pub fn detect_nick(dir: &Path) -> Option<String> {
     let list: Vec<serde_json::Value> = serde_json::from_slice(&fs::read(dir.join("usercache.json")).ok()?).ok()?;
     list.iter()
@@ -74,7 +74,7 @@ pub fn save_skin(dir: &Path, skin: &Skin) -> Result<(), String> {
         .map_err(|e| e.to_string())
 }
 
-/// Шукає версію Forge 1.20.1 з будь-якою назвою папки ("1.20.1-forge-47.3.0", "Forge 1.20.1"...).
+/// Find Forge 1.20.1 regardless of the version folder name.
 pub fn find_forge(dir: &Path) -> Option<String> {
     let mut found: Vec<String> = fs::read_dir(dir.join("versions"))
         .ok()?
@@ -93,7 +93,7 @@ pub fn find_forge(dir: &Path) -> Option<String> {
     found.pop()
 }
 
-/// Деякі лаунчери тримають окрему папку гри для кожної версії.
+/// Some launchers keep a separate game directory for each version.
 pub fn instance_dir(dir: &Path) -> PathBuf {
     if let Some(name) = find_forge(dir) {
         let own = dir.join("versions").join(name);
@@ -130,14 +130,14 @@ pub fn install_mod(dir: &Path) -> Result<(), String> {
         None => match find_jar() {
             Some(jar) => fs::read(jar).map_err(|e| e.to_string())?,
             None if target.is_file() => return Ok(()),
-            None => return Err("У цій збірці лаунчера ще немає мода".into()),
+            None => return Err("The Frost Client mod is missing from this build".into()),
         },
     };
     if fs::read(&target).is_ok_and(|old| old == bytes) {
         return Ok(());
     }
     fs::create_dir_all(&mods).map_err(|e| e.to_string())?;
-    fs::write(target, bytes).map_err(|e| format!("Не вдалося записати мод (гра запущена?): {e}"))
+    fs::write(target, bytes).map_err(|e| format!("Could not write the mod (is Minecraft still running?): {e}"))
 }
 
 /// ISO-8601 (UTC) без сторонніх бібліотек.
@@ -168,7 +168,7 @@ pub fn write_profile(dir: &Path, ram: u32) -> Result<bool, String> {
         let path = dir.join(name);
         let Ok(bytes) = fs::read(&path) else { continue };
         let mut json: serde_json::Value =
-            serde_json::from_slice(&bytes).map_err(|e| format!("{name} пошкоджений: {e}"))?;
+            serde_json::from_slice(&bytes).map_err(|e| format!("{name} is corrupted: {e}"))?;
         if !json["profiles"].is_object() {
             continue;
         }
@@ -210,7 +210,7 @@ pub fn open_game_launcher(custom: &str) -> Result<(), String> {
         if let Some(parent) = exe.parent() {
             cmd.current_dir(parent);
         }
-        cmd.spawn().map(|_| ()).map_err(|e| format!("Не вдалося запустити: {e}"))
+        cmd.spawn().map(|_| ()).map_err(|e| format!("Could not start the launcher: {e}"))
     };
     if !custom.is_empty() {
         return start(Path::new(custom));
@@ -223,7 +223,7 @@ pub fn open_game_launcher(custom: &str) -> Result<(), String> {
             }
         }
     }
-    Err("Вкажи в налаштуваннях, яким лаунчером ти запускаєш Minecraft".into())
+    Err("Choose a Minecraft launcher executable in Settings".into())
 }
 
 #[cfg(test)]
