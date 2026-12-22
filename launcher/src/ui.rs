@@ -22,6 +22,11 @@ enum Tab {
     Settings,
 }
 
+enum PlayEvent {
+    Status(String),
+    Finished(Result<(), String>),
+}
+
 pub struct App {
     cfg: game::Config,
     skin: skin::Skin,
@@ -39,6 +44,7 @@ pub struct App {
     closing: Option<f64>,
     tab_since: f64,
     boosting: Option<mpsc::Receiver<Result<String, String>>>,
+    launching: Option<mpsc::Receiver<PlayEvent>>,
 }
 
 fn semi(size: f32) -> FontId {
@@ -114,6 +120,7 @@ impl App {
             closing: None,
             tab_since: 0.0,
             boosting: None,
+            launching: None,
         };
         app.rescan();
         if fetch {
@@ -161,34 +168,33 @@ impl App {
         }
     }
 
-    /// Одна кнопка: перевірити Forge, зберегти скін, покласти мод, відкрити гру.
-    fn play(&mut self) {
-        self.rescan();
+    /// Підготовка, Microsoft-вхід і прямий запуск Minecraft у фоновому потоці.
+    fn play(&mut self, ctx: &egui::Context) {
+        if self.launching.is_some() {
+            return;
+        }
         game::save_config(&self.cfg);
         let dir = PathBuf::from(&self.cfg.dir);
-        let result = if self.forge.is_none() {
-            Err("Не бачу Forge 1.20.1 у папці гри. Перевір шлях у налаштуваннях".into())
-        } else {
-            game::save_skin(&game::instance_dir(&dir), &self.skin)
-                .and_then(|_| game::install_mod(&dir))
-                .and_then(|_| {
-                    if self.cfg.launcher.is_empty() {
-                        game::write_profile(&dir, self.cfg.ram)?;
-                    }
-                    game::open_game_launcher(&self.cfg.launcher)
-                })
-        };
-        self.rescan();
-        self.minimize = result.is_ok();
-        let profile = if self.cfg.launcher.is_empty() {
-            "Frost Client".to_string()
-        } else {
-            self.forge.clone().unwrap_or_default()
-        };
-        self.status = match result {
-            Ok(()) => (format!("Все готово. Вибери «{profile}» і тисни Play"), GOOD),
-            Err(e) => (e, BAD),
-        };
+        if let Err(e) = game::save_skin(&game::instance_dir(&dir), &self.skin) {
+            self.status = (e, BAD);
+            return;
+        }
+
+        let (tx, rx) = mpsc::channel();
+        let status_tx = tx.clone();
+        let status_ctx = ctx.clone();
+        let done_ctx = ctx.clone();
+        let ram = self.cfg.ram;
+        std::thread::spawn(move || {
+            let result = crate::launch::launch_game(&dir, ram, move |message| {
+                let _ = status_tx.send(PlayEvent::Status(message));
+                status_ctx.request_repaint();
+            });
+            let _ = tx.send(PlayEvent::Finished(result));
+            done_ctx.request_repaint();
+        });
+        self.launching = Some(rx);
+        self.status = ("Запускаю Frost Client…".into(), MUTED);
     }
 }
 
@@ -466,8 +472,10 @@ impl App {
         let area = Rect::from_min_size(pos2(r.right() - 320.0, o.y + 60.0), vec2(280.0, 400.0));
         self.model(ui, tex, area, 9.6, t);
 
-        if play_button(ui, Rect::from_min_size(o + vec2(40.0, 468.0), vec2(300.0, 70.0)), t) {
-            self.play();
+        if self.launching.is_none()
+            && play_button(ui, Rect::from_min_size(o + vec2(40.0, 468.0), vec2(300.0, 70.0)), t)
+        {
+            self.play(ui.ctx());
         }
         let galley = p.layout(self.status.0.clone(), semi(13.0), self.status.1, r.width() - 400.0);
         p.galley(pos2(o.x + 366.0, o.y + 503.0 - galley.size().y / 2.0), galley, self.status.1);
@@ -536,24 +544,29 @@ impl App {
         };
         p.text(o + vec2(0.0, 122.0), Align2::LEFT_TOP, text, semi(12.0), color);
 
-        p.text(o + vec2(0.0, 168.0), Align2::LEFT_TOP, "Яким лаунчером запускати гру", semi(12.0), MUTED);
-        ui.put(
-            Rect::from_min_size(o + vec2(0.0, 190.0), vec2(w, 38.0)),
-            egui::TextEdit::singleline(&mut self.cfg.launcher).hint_text("порожньо = офіційний Minecraft Launcher").margin(vec2(12.0, 10.0)),
+        p.text(o + vec2(0.0, 168.0), Align2::LEFT_TOP, "Вхід у Microsoft", semi(12.0), MUTED);
+        p.text(
+            o + vec2(0.0, 190.0),
+            Align2::LEFT_TOP,
+            "Перший запуск відкриє офіційну сторінку Microsoft.",
+            regular(12.0),
+            TEXT,
         );
-        if button(ui, Rect::from_min_size(o + vec2(0.0, 240.0), vec2(180.0, 40.0)), "Вибрати файл…", false) {
-            #[cfg(windows)]
-            if let Some(f) = rfd::FileDialog::new().add_filter("Лаунчер", &["exe", "jar"]).pick_file() {
-                self.cfg.launcher = f.to_string_lossy().into_owned();
-                game::save_config(&self.cfg);
-            }
-        }
-        if button(ui, Rect::from_min_size(o + vec2(192.0, 240.0), vec2(180.0, 40.0)), "Зберегти", true) {
-            game::save_config(&self.cfg);
-            self.rescan();
-            self.status = ("Налаштування збережено".into(), GOOD);
-        }
-        p.text(o + vec2(0.0, 306.0), Align2::LEFT_TOP, "Памʼять для гри (профіль офіційного лаунчера)", semi(12.0), MUTED);
+        p.text(
+            o + vec2(0.0, 214.0),
+            Align2::LEFT_TOP,
+            "Пароль вводиться тільки на сайті Microsoft.",
+            regular(12.0),
+            MUTED,
+        );
+        p.text(
+            o + vec2(0.0, 238.0),
+            Align2::LEFT_TOP,
+            "Надалі збережена сесія оновлюватиметься автоматично.",
+            regular(12.0),
+            MUTED,
+        );
+        p.text(o + vec2(0.0, 306.0), Align2::LEFT_TOP, "Памʼять для Minecraft", semi(12.0), MUTED);
         let slider = ui.put(
             Rect::from_min_size(o + vec2(0.0, 328.0), vec2(360.0, 24.0)),
             egui::Slider::new(&mut self.cfg.ram, 2..=16).suffix(" ГБ"),
@@ -610,6 +623,33 @@ impl eframe::App for App {
                 Err(e) => (e, BAD),
             };
         }
+
+        let mut launch_finished = None;
+        if let Some(rx) = self.launching.as_ref() {
+            while let Ok(event) = rx.try_recv() {
+                match event {
+                    PlayEvent::Status(message) => {
+                        if message == "Minecraft запущено" {
+                            self.minimize = true;
+                        }
+                        self.status = (message, MUTED);
+                    }
+                    PlayEvent::Finished(result) => launch_finished = Some(result),
+                }
+            }
+        }
+        if let Some(result) = launch_finished {
+            self.launching = None;
+            self.rescan();
+            match result {
+                Ok(()) => self.status = ("Minecraft закрито".into(), GOOD),
+                Err(error) => {
+                    self.status = (error, BAD);
+                    ctx.send_viewport_cmd(egui::ViewportCommand::Minimized(false));
+                }
+            }
+        }
+
         if std::mem::take(&mut self.minimize) {
             ctx.send_viewport_cmd(egui::ViewportCommand::Minimized(true));
         }
