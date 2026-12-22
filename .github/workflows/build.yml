@@ -20,6 +20,10 @@ jobs:
           distribution: temurin
           java-version: 17
 
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
       - name: Mod
         working-directory: mod
         shell: cmd
@@ -33,9 +37,10 @@ jobs:
           cargo test --release
           cargo build --release
           cp target/release/frost-launcher.exe ../FrostLauncher.exe
+          python scripts/build_mrpack.py ../mod/build/libs/frostclient-1.0.0.jar ../FrostClient.mrpack
 
       - name: Release
         shell: bash
         env:
           GH_TOKEN: ${{ github.token }}
-        run: gh release create "build-$GITHUB_RUN_NUMBER" FrostLauncher.exe --title "Frost Client $GITHUB_RUN_NUMBER" --notes "Готовий лаунчер з модом всередині" --target "$GITHUB_SHA"
+        run: gh release create "build-$GITHUB_RUN_NUMBER" FrostLauncher.exe FrostClient.mrpack --title "Frost Client $GITHUB_RUN_NUMBER" --notes "Frost Launcher EXE та Modrinth-пакет для Prism/Modrinth App (потрібна ліцензія Minecraft)." --target "$GITHUB_SHA"
