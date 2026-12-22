@@ -580,7 +580,7 @@ impl App {
             let (tx, rx) = mpsc::channel();
             let (dir, ctx) = (PathBuf::from(&self.cfg.dir), ui.ctx().clone());
             std::thread::spawn(move || {
-                let _ = tx.send(crate::boost::install(&game::instance_dir(&dir)));
+                let _ = tx.send(crate::boost::install(&dir));
                 ctx.request_repaint();
             });
             self.boosting = Some(rx);
