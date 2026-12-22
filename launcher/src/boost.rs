@@ -80,6 +80,35 @@ pub fn install(game_dir: &Path) -> Result<String, String> {
     })
 }
 
+/// Installs only the renderer required by shader packs and its Forge optimization dependency.
+pub fn install_shader_support(game_dir: &Path) -> Result<String, String> {
+    let mods = game_dir.join("mods");
+    fs::create_dir_all(&mods).map_err(|e| e.to_string())?;
+    let agent = ureq::AgentBuilder::new()
+        .timeout(std::time::Duration::from_secs(60))
+        .user_agent("FrostClient/1.0 (https://github.com/whywhiteline/ressst)")
+        .build();
+    let required: [(&str, &str, &[&str]); 2] = [
+        ("embeddium", "Embeddium", &["embeddium", "rubidium"]),
+        ("oculus", "Oculus", &["oculus"]),
+    ];
+    let mut installed = Vec::new();
+    let mut already = Vec::new();
+    for (slug, name, markers) in required {
+        if present(&mods, markers) {
+            already.push(name);
+        } else {
+            download(&agent, slug, &mods)?;
+            installed.push(name);
+        }
+    }
+    Ok(match (installed.is_empty(), already.is_empty()) {
+        (true, _) => "Embeddium та Oculus уже встановлені".into(),
+        (false, true) => format!("Встановлено: {}", installed.join(", ")),
+        (false, false) => format!("Встановлено: {}. Уже були: {}", installed.join(", "), already.join(", ")),
+    })
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
