@@ -52,6 +52,7 @@ public class MenuScreen extends Screen {
                 toggle("Auto Totem", () -> s.autoTotem, v -> s.autoTotem = v),
                 slider("Trigger at HP", () -> s.totemHealth, v -> s.totemHealth = v, 2, 20, 1))));
         columns.add(new Column("Visuals", List.of(
+                toggle("Shaders*", () -> s.shadersEnabled, v -> { Settings.setShadersEnabled(v); Settings.save(); }),
                 toggle("Snow", () -> s.snow, v -> s.snow = v),
                 slider("Snow amount", () -> s.snowAmount, v -> s.snowAmount = v, 1, 60, 1),
                 toggle("Black sky", () -> s.blackSky, v -> s.blackSky = v),
@@ -208,7 +209,7 @@ public class MenuScreen extends Screen {
                 y += rh;
             }
         }
-        g.drawCenteredString(font, "Insert / Esc: close", width / 2, height - 11, Ui.alpha(0x8294B0, Math.max(0.05f, open)));
+        g.drawCenteredString(font, "Insert / Esc: close  ·  * restart Minecraft to apply shaders", width / 2, height - 11, Ui.alpha(0x8294B0, Math.max(0.05f, open)));
     }
 
     @Override
