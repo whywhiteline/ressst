@@ -33,6 +33,7 @@ fn configure_oculus(game_dir: &Path, pack_name: &str) -> Result<(), String> {
 
     let mut lines: Vec<String> = Vec::new();
     let mut has_pack = false;
+    let mut replaced_old_makeup_default = false;
     let mut has_enabled = false;
     let mut has_shadow_distance = false;
     let mut has_color_space = false;
@@ -42,6 +43,7 @@ fn configure_oculus(game_dir: &Path, pack_name: &str) -> Result<(), String> {
             has_pack = true;
             let lower = value.to_ascii_lowercase();
             if value.is_empty() || lower.contains("makeup") {
+                replaced_old_makeup_default = lower.contains("makeup");
                 lines.push(format!("shaderPack={pack_name}"));
             } else {
                 lines.push(line.to_owned());
@@ -55,7 +57,7 @@ fn configure_oculus(game_dir: &Path, pack_name: &str) -> Result<(), String> {
             }
         } else if let Some(value) = config_value(line, "maxShadowRenderDistance") {
             has_shadow_distance = true;
-            if migrating_legacy && value == "8" {
+            if (migrating_legacy || replaced_old_makeup_default) && value == "8" {
                 lines.push("maxShadowRenderDistance=4".to_owned());
             } else {
                 lines.push(line.to_owned());
