@@ -17,7 +17,7 @@ FORGE_VERSION = "47.3.0"
 PROJECTS = (
     ("embeddium", "forge", "mods"),
     ("oculus", "forge", "mods"),
-    ("makeup-ultra-fast-shaders", None, "shaderpacks"),
+    ("lite-shaders", None, "shaderpacks"),
 )
 
 
@@ -117,7 +117,7 @@ def main() -> int:
         entry, filename, version_number = pack_file(project, loader, destination)
         files.append(entry)
         selected_versions[project] = version_number
-        if project == "makeup-ultra-fast-shaders":
+        if project == "lite-shaders":
             shader_filename = filename
 
     index = {
@@ -125,7 +125,7 @@ def main() -> int:
         "game": "minecraft",
         "versionId": f"build-{run_number}",
         "name": "Frost Client",
-        "summary": "Frost Client for Minecraft 1.20.1 with Forge, Oculus and MakeUp Ultra Fast shaders.",
+        "summary": "Frost Client for Minecraft 1.20.1 with Forge, Oculus and E-LITE shaders with a low-performance preset recommendation.",
         "files": files,
         "dependencies": {
             "minecraft": MC_VERSION,
@@ -133,12 +133,12 @@ def main() -> int:
         },
     }
 
-    oculus_config = (
+    iris_config = (
         f"shaderPack={shader_filename}\n"
         "enableShaders=true\n"
         "enableDebugOptions=false\n"
         "disableUpdateMessage=false\n"
-        "maxShadowRenderDistance=8\n"
+        "maxShadowRenderDistance=4\n"
         "colorSpace=SRGB\n"
     )
 
@@ -146,7 +146,7 @@ def main() -> int:
     with zipfile.ZipFile(output, "w", compression=zipfile.ZIP_DEFLATED, compresslevel=9) as pack:
         pack.writestr("modrinth.index.json", json.dumps(index, ensure_ascii=False, indent=2))
         pack.write(mod_jar, "overrides/mods/frostclient-1.0.0.jar")
-        pack.writestr("overrides/config/oculus.properties", oculus_config)
+        pack.writestr("overrides/config/iris.properties", iris_config)
 
     print(f"Created {output}")
     print(f"Included FrostClient.jar and selected shader {shader_filename}")
