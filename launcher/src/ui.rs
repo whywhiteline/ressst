@@ -393,7 +393,7 @@ fn avatar(p: &Painter, tex: &egui::TextureHandle, r: Rect) {
 fn chip(p: &Painter, pos: Pos2, label: &str, color: Color32) -> f32 {
     let galley = p.layout_no_wrap(label.to_string(), semi(12.0), TEXT);
     let r = Rect::from_min_size(pos, vec2(galley.size().x + 34.0, 28.0));
-    p.rect_filled(r, 14.0, Color32::from_rgba_unmultiplied(8, 14, 30, 200));
+    p.rect_filled(r, 14.0, Color32::from_rgba_unmultiplied(25, 19, 28, 216));
     p.circle_filled(pos2(r.left() + 14.0, r.center().y), 4.0, color);
     p.galley(pos2(r.left() + 24.0, r.center().y - galley.size().y / 2.0), galley, TEXT);
     r.width()
