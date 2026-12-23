@@ -29,7 +29,7 @@ public final class Settings {
     public boolean autoTotem = true;
     public double totemHealth = 8.0;
     // visuals
-    public boolean shadersEnabled = true; // Oculus reads this on game startup; relaunch required.
+    public boolean shadersEnabled = true; // Mirrors the live Oculus renderer state.
     public boolean snow = true;
     public double snowAmount = 12;
     public boolean blackSky = false;
@@ -161,7 +161,7 @@ public final class Settings {
         } catch (IOException | RuntimeException e) {
             FrostClient.LOGGER.warn("Could not read settings", e);
         }
-        // The renderer's own config is authoritative for whether shaders are enabled.
+        // Oculus' config is authoritative for whether shader rendering is enabled.
         settings.shadersEnabled = readShadersEnabled();
         return settings;
     }
