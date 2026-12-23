@@ -40,7 +40,7 @@ public final class Blur {
             RenderSystem.disableDepthTest();
             chain.process(partialTick);
         } catch (IOException | JsonSyntaxException | ReflectiveOperationException e) {
-            FrostClient.LOGGER.warn("Блюр недоступний", e);
+            FrostClient.LOGGER.warn("Background blur is unavailable", e);
             failed = true;
         } finally {
             mc.getMainRenderTarget().bindWrite(false);
