@@ -271,10 +271,10 @@ public final class Finder {
         players.sort(Comparator.comparingDouble((Player p) -> p.distanceToSqr(mc.player)));
 
         int y = 36;
-        g.drawString(mc.font, "Гравці поруч", 6, y, Hud.accent(0));
+        g.drawString(mc.font, "Nearby players", 6, y, Hud.accent(0));
         y += 10;
         if (players.isEmpty()) {
-            g.drawString(mc.font, "нікого", 6, y, 0xFF8294B0);
+            g.drawString(mc.font, "none", 6, y, 0xFF8294B0);
             y += 10;
         }
         for (Player p : players.subList(0, Math.min(5, players.size()))) {
@@ -282,7 +282,7 @@ public final class Finder {
             y += 10;
         }
         y += 4;
-        g.drawString(mc.font, "Скрині: " + chests.size(), 6, y, Hud.accent(2));
+        g.drawString(mc.font, "Chests: " + chests.size(), 6, y, Hud.accent(2));
         y += 10;
         for (BlockPos pos : chests.subList(0, Math.min(5, chests.size()))) {
             g.drawString(mc.font, row(mc, ChestMemory.label(pos), Vec3.atCenterOf(pos)),
