@@ -59,7 +59,7 @@ public final class Layout {
             g.fill(b.x() - 1, b.y(), b.x(), b.y() + b.h(), c);
             g.fill(b.x() + b.w(), b.y(), b.x() + b.w() + 1, b.y() + b.h(), c);
         }
-        g.drawCenteredString(Minecraft.getInstance().font, "Тягни елементи мишкою · права кнопка скидає",
+        g.drawCenteredString(Minecraft.getInstance().font, "Drag HUD elements · right-click to reset",
                 g.guiWidth() / 2, 4, 0xFFFFFFFF);
     }
 
