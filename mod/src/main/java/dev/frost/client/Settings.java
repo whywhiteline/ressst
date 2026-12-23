@@ -81,7 +81,7 @@ public final class Settings {
                 if (s != null) return s;
             }
         } catch (IOException | RuntimeException e) {
-            FrostClient.LOGGER.warn("Не вдалося прочитати налаштування", e);
+            FrostClient.LOGGER.warn("Could not read settings", e);
         }
         return new Settings();
     }
@@ -90,7 +90,7 @@ public final class Settings {
         try {
             Files.writeString(file(), GSON.toJson(INSTANCE), StandardCharsets.UTF_8);
         } catch (IOException e) {
-            FrostClient.LOGGER.warn("Не вдалося зберегти налаштування", e);
+            FrostClient.LOGGER.warn("Could not save settings", e);
         }
     }
 }
