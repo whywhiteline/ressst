@@ -1,6 +1,6 @@
 {
   "key.categories.frostclient": "Frost Client",
-  "key.frostclient.menu": "Меню Frost",
-  "key.frostclient.killaura": "KillAura",
-  "key.frostclient.zoom": "Зум"
+  "key.frostclient.menu": "Open Frost Client menu",
+  "key.frostclient.killaura": "Toggle KillAura",
+  "key.frostclient.zoom": "Zoom"
 }
