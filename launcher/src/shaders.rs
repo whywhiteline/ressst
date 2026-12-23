@@ -56,7 +56,7 @@ fn configure_oculus(game_dir: &Path, pack_name: &str) -> Result<(), String> {
         lines.push("colorSpace=SRGB".to_owned());
     }
 
-    fs::write(path, format!("{}\n", lines.join("\n"))).map_err(|e| format!("Не вдалося налаштувати Oculus: {e}"))
+    fs::write(path, format!("{}\n", lines.join("\n"))).map_err(|e| format!("Could not configure Oculus: {e}"))
 }
 
 fn download_shader_pack(game_dir: &Path) -> Result<String, String> {
@@ -70,49 +70,49 @@ fn download_shader_pack(game_dir: &Path) -> Result<String, String> {
         .get(&endpoint)
         .query("game_versions", r#"["1.20.1"]"#)
         .call()
-        .map_err(|e| format!("Не вдалося отримати версії shader pack: {e}"))?
+        .map_err(|e| format!("Could not fetch shader pack versions: {e}"))?
         .into_json()
-        .map_err(|e| format!("Modrinth повернув некоректну відповідь: {e}"))?;
+        .map_err(|e| format!("Modrinth returned an invalid response: {e}"))?;
 
-    let list = versions.as_array().ok_or("Некоректний список shader pack")?;
+    let list = versions.as_array().ok_or("Invalid shader pack version list")?;
     let version = list
         .iter()
         .find(|v| v["version_type"] == "release" && v["game_versions"].as_array().is_some_and(|g| g.iter().any(|x| x.as_str() == Some("1.20.1"))))
         .or_else(|| list.iter().find(|v| v["game_versions"].as_array().is_some_and(|g| g.iter().any(|x| x.as_str() == Some("1.20.1")))))
-        .ok_or("Для Minecraft 1.20.1 немає сумісної версії MakeUp - Ultra Fast")?;
+        .ok_or("No compatible MakeUp - Ultra Fast release was found for Minecraft 1.20.1")?;
 
-    let files = version["files"].as_array().ok_or("У shader pack немає файлів")?;
-    let file = files.iter().find(|f| f["primary"] == true).or(files.first()).ok_or("У shader pack немає ZIP-файлу")?;
-    let name = file["filename"].as_str().ok_or("Не знайдено назву shader pack")?;
+    let files = version["files"].as_array().ok_or("The shader pack version contains no files")?;
+    let file = files.iter().find(|f| f["primary"] == true).or(files.first()).ok_or("The shader pack version contains no ZIP file")?;
+    let name = file["filename"].as_str().ok_or("Shader pack filename is missing")?;
     if !name.to_ascii_lowercase().ends_with(".zip") || name.contains(['/', '\\']) || name.contains("..") {
-        return Err("Modrinth повернув неприпустиму назву shader pack".into());
+        return Err("Modrinth returned an invalid shader pack filename".into());
     }
-    let url = file["url"].as_str().ok_or("Не знайдено посилання на shader pack")?;
+    let url = file["url"].as_str().ok_or("Shader pack download URL is missing")?;
     if !url.starts_with("https://") {
-        return Err("Modrinth повернув небезпечне посилання на shader pack".into());
+        return Err("Modrinth returned an unsafe shader pack URL".into());
     }
 
     let mut bytes = Vec::new();
     agent.get(url).call()
-        .map_err(|e| format!("Не вдалося завантажити shader pack: {e}"))?
+        .map_err(|e| format!("Could not download shader pack: {e}"))?
         .into_reader()
         .take(MAX_PACK_BYTES + 1)
         .read_to_end(&mut bytes)
-        .map_err(|e| format!("Помилка читання shader pack: {e}"))?;
+        .map_err(|e| format!("Could not read shader pack: {e}"))?;
 
     if bytes.len() as u64 > MAX_PACK_BYTES {
-        return Err("Shader pack завеликий для автоматичного завантаження".into());
+        return Err("Shader pack is too large for automatic download".into());
     }
-    let expected = file["hashes"]["sha1"].as_str().ok_or("Modrinth не надав SHA-1 файлу")?;
+    let expected = file["hashes"]["sha1"].as_str().ok_or("Modrinth did not provide a SHA-1 hash")?;
     let actual = sha1_smol::Sha1::from(&bytes).digest().to_string();
     if actual != expected {
-        return Err("Shader pack пошкодився під час завантаження (SHA-1 не збігся)".into());
+        return Err("Shader pack download failed SHA-1 verification".into());
     }
 
     let folder = game_dir.join("shaderpacks");
-    fs::create_dir_all(&folder).map_err(|e| format!("Не вдалося створити shaderpacks: {e}"))?;
+    fs::create_dir_all(&folder).map_err(|e| format!("Could not create shaderpacks folder: {e}"))?;
     let destination = folder.join(name);
-    fs::write(&destination, bytes).map_err(|e| format!("Не вдалося зберегти shader pack: {e}"))?;
+    fs::write(&destination, bytes).map_err(|e| format!("Could not save shader pack: {e}"))?;
     Ok(name.to_owned())
 }
 
@@ -120,7 +120,7 @@ fn download_shader_pack(game_dir: &Path) -> Result<String, String> {
 pub fn install(game_dir: &Path) -> Result<String, String> {
     let mods_message = crate::boost::install_shader_support(game_dir)?;
     let folder = game_dir.join("shaderpacks");
-    fs::create_dir_all(&folder).map_err(|e| format!("Не вдалося створити папку shaderpacks: {e}"))?;
+    fs::create_dir_all(&folder).map_err(|e| format!("Could not create shaderpacks folder: {e}"))?;
 
     let existing = fs::read_dir(&folder)
         .ok()
@@ -140,7 +140,7 @@ pub fn install(game_dir: &Path) -> Result<String, String> {
     };
     configure_oculus(game_dir, &pack_name)?;
 
-    Ok(format!("{mods_message}. Shader pack: {pack_name} (Oculus увімкнений за замовчуванням)"))
+    Ok(format!("{mods_message}. Shader pack: {pack_name} (Oculus enabled by default)"))
 }
 
 #[cfg(test)]
