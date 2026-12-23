@@ -37,7 +37,7 @@ public class ChestViewScreen extends Screen {
     private float zoom = 1;
 
     public ChestViewScreen(Screen parent) {
-        super(Component.literal("3D скриня"));
+        super(Component.literal("3D Chest View"));
         this.parent = parent;
     }
 
@@ -50,10 +50,10 @@ public class ChestViewScreen extends Screen {
         }
         int y = height - 26;
         int x = width / 2 - 162;
-        button(x, y, "Радіус −", () -> radius = Math.max(3, radius - 1));
-        button(x + 82, y, "Радіус +", () -> radius = Math.min(10, radius + 1));
-        button(x + 164, y, "Зріз нижче", () -> ceiling = Math.max(0, ceiling - 1));
-        button(x + 246, y, "Зріз вище", () -> ceiling = Math.min(8, ceiling + 1));
+        button(x, y, "Radius -", () -> radius = Math.max(3, radius - 1));
+        button(x + 82, y, "Radius +", () -> radius = Math.min(10, radius + 1));
+        button(x + 164, y, "Lower slice", () -> ceiling = Math.max(0, ceiling - 1));
+        button(x + 246, y, "Raise slice", () -> ceiling = Math.min(8, ceiling + 1));
         rebuild();
     }
 
@@ -96,11 +96,11 @@ public class ChestViewScreen extends Screen {
     public void render(GuiGraphics g, int mouseX, int mouseY, float partialTick) {
         g.fill(0, 0, width, height, 0xE0060C1C);
         if (target == null) {
-            g.drawCenteredString(font, "Поблизу немає жодної скрині", width / 2, height / 2, 0xFFFFFFFF);
+            g.drawCenteredString(font, "No chests nearby", width / 2, height / 2, 0xFFFFFFFF);
         } else {
             g.drawCenteredString(font, ChestMemory.describe(target) + " · " + ChestMemory.label(target),
                     width / 2, 8, Hud.accent(0));
-            g.drawCenteredString(font, "радіус " + radius + " · крути мишкою · колесо наближає", width / 2, 20, 0xFF8294B0);
+            g.drawCenteredString(font, "Radius " + radius + " · drag to rotate · scroll to zoom", width / 2, 20, 0xFF8294B0);
             model(g);
         }
         super.render(g, mouseX, mouseY, partialTick);
