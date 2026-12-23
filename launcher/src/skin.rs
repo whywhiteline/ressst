@@ -12,7 +12,7 @@ pub struct Skin {
 pub fn normalize(src: RgbaImage) -> Result<RgbaImage, String> {
     let (w, h) = src.dimensions();
     if w != 64 || (h != 64 && h != 32) {
-        return Err(format!("Потрібен скін 64x64 або 64x32, а тут {w}x{h}"));
+        return Err(format!("Skin must be 64x64 or 64x32, but this image is {w}x{h}"));
     }
     let mut out = RgbaImage::new(64, 64);
     imageops::replace(&mut out, &src, 0, 0);
@@ -48,7 +48,7 @@ pub fn normalize(src: RgbaImage) -> Result<RgbaImage, String> {
 
 pub fn from_bytes(bytes: &[u8], slim: bool) -> Result<Skin, String> {
     let img = image::load_from_memory(bytes)
-        .map_err(|e| format!("Не вдалося прочитати PNG: {e}"))?
+        .map_err(|e| format!("Could not read PNG: {e}"))?
         .to_rgba8();
     Ok(Skin { img: normalize(img)?, slim })
 }
@@ -79,25 +79,25 @@ pub fn default_skin() -> Skin {
 pub fn fetch_by_name(name: &str) -> Result<Skin, String> {
     let name = name.trim();
     if name.is_empty() || name.len() > 16 || !name.chars().all(|c| c.is_ascii_alphanumeric() || c == '_') {
-        return Err("Введи правильний нік (латиниця, цифри, _)".into());
+        return Err("Enter a valid username (letters, numbers, and _)".into());
     }
     let agent = ureq::AgentBuilder::new().timeout(std::time::Duration::from_secs(10)).build();
     let get = |url: String| -> Result<serde_json::Value, String> {
         agent.get(&url).call().map_err(|e| match e {
-            ureq::Error::Status(404, _) => format!("Ліцензійного гравця «{name}» не знайдено"),
-            e => format!("Помилка мережі: {e}"),
+            ureq::Error::Status(404, _) => format!("Minecraft profile {name} was not found"),
+            e => format!("Network error: {e}"),
         })?
         .into_json()
-        .map_err(|e| format!("Погана відповідь сервера: {e}"))
+        .map_err(|e| format!("Invalid server response: {e}"))
     };
     let user = get(format!("https://api.mojang.com/users/profiles/minecraft/{name}"))?;
-    let id = user["id"].as_str().ok_or("Гравця не знайдено")?;
+    let id = user["id"].as_str().ok_or("Player not found")?;
     let profile = get(format!("https://sessionserver.mojang.com/session/minecraft/profile/{id}"))?;
-    let b64 = profile["properties"][0]["value"].as_str().ok_or("Немає даних про скін")?;
+    let b64 = profile["properties"][0]["value"].as_str().ok_or("No skin data was returned")?;
     let raw = base64::engine::general_purpose::STANDARD.decode(b64).map_err(|e| e.to_string())?;
     let tex: serde_json::Value = serde_json::from_slice(&raw).map_err(|e| e.to_string())?;
     let skin = &tex["textures"]["SKIN"];
-    let url = skin["url"].as_str().ok_or("У гравця стандартний скін")?.replace("http://", "https://");
+    let url = skin["url"].as_str().ok_or("This player uses a default skin")?.replace("http://", "https://");
     let slim = skin["metadata"]["model"].as_str() == Some("slim");
     let mut bytes = Vec::new();
     use std::io::Read;
