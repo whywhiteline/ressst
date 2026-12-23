@@ -23,13 +23,13 @@ public class BlockScreen extends Screen {
     private int scroll;
 
     public BlockScreen(Screen parent) {
-        super(Component.literal("Блоки X-Ray"));
+        super(Component.literal("X-Ray Blocks"));
         this.parent = parent;
     }
 
     @Override
     protected void init() {
-        EditBox search = new EditBox(font, width / 2 - 100, 20, 200, 18, Component.literal("Пошук"));
+        EditBox search = new EditBox(font, width / 2 - 100, 20, 200, 18, Component.literal("Search blocks"));
         search.setValue(query);
         search.setResponder(this::filter);
         addRenderableWidget(search);
@@ -71,8 +71,8 @@ public class BlockScreen extends Screen {
     @Override
     public void render(GuiGraphics g, int mouseX, int mouseY, float partialTick) {
         g.fill(0, 0, width, height, 0xD0060C1C);
-        g.drawCenteredString(font, "Вибрано: " + Settings.INSTANCE.xrayBlocks.size()
-                + "   (клік вмикає/вимикає, колесо гортає)", width / 2, 7, Hud.accent(0));
+        g.drawCenteredString(font, "Selected: " + Settings.INSTANCE.xrayBlocks.size()
+                + "   (click to toggle, scroll to browse)", width / 2, 7, Hud.accent(0));
         int left = (width - columns() * CELL) / 2;
         for (int i = 0; i < rows() * columns(); i++) {
             int index = scroll * columns() + i;
@@ -83,7 +83,7 @@ public class BlockScreen extends Screen {
             g.fill(x + 1, y + 1, x + CELL - 1, y + CELL - 1, on ? 0xC02E86D8 : 0x50FFFFFF);
             g.renderItem(new ItemStack(shown.get(index)), x + 2, y + 2);
         }
-        g.drawCenteredString(font, "Esc: назад", width / 2, height - 12, 0xFF8294B0);
+        g.drawCenteredString(font, "Esc: back", width / 2, height - 12, 0xFF8294B0);
         super.render(g, mouseX, mouseY, partialTick);
         Block hovered = at(mouseX, mouseY);
         if (hovered != null) g.renderTooltip(font, hovered.getName(), mouseX, mouseY);
