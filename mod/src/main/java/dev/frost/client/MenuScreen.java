@@ -38,55 +38,55 @@ public class MenuScreen extends Screen {
     public MenuScreen() {
         super(Component.literal("Frost Client"));
         Settings s = Settings.INSTANCE;
-        columns.add(new Column("Бій", List.of(
+        columns.add(new Column("Combat", List.of(
                 toggle("KillAura [R]", () -> s.killAura, v -> s.killAura = v),
-                slider("Дальність", () -> s.auraRange, v -> s.auraRange = v, 2, 4.5, 0.1),
-                toggle("Гравці", () -> s.auraPlayers, v -> s.auraPlayers = v),
-                toggle("Монстри", () -> s.auraMobs, v -> s.auraMobs = v),
-                toggle("Тварини", () -> s.auraAnimals, v -> s.auraAnimals = v),
-                slider("Кут огляду", () -> s.auraFov, v -> s.auraFov = v, 30, 360, 10),
-                toggle("Кілька цілей", () -> s.auraMulti, v -> s.auraMulti = v),
-                toggle("Повертати камеру", () -> s.auraRotate, v -> s.auraRotate = v),
-                action("Пресет: Легіт", () -> Combat.preset(s, false)),
-                action("Пресет: Рейдж", () -> Combat.preset(s, true)),
-                toggle("Авто-тотем", () -> s.autoTotem, v -> s.autoTotem = v),
-                slider("Тотем при HP", () -> s.totemHealth, v -> s.totemHealth = v, 2, 20, 1))));
-        columns.add(new Column("Візуал", List.of(
-                toggle("Сніг", () -> s.snow, v -> s.snow = v),
-                slider("Кількість", () -> s.snowAmount, v -> s.snowAmount = v, 1, 60, 1),
-                toggle("Чорне небо", () -> s.blackSky, v -> s.blackSky = v),
-                toggle("Без дощу", () -> s.noRain, v -> s.noRain = v),
-                toggle("Вічна ніч", () -> s.forceNight, v -> s.forceNight = v),
+                slider("Range", () -> s.auraRange, v -> s.auraRange = v, 2, 4.5, 0.1),
+                toggle("Players", () -> s.auraPlayers, v -> s.auraPlayers = v),
+                toggle("Hostile mobs", () -> s.auraMobs, v -> s.auraMobs = v),
+                toggle("Animals", () -> s.auraAnimals, v -> s.auraAnimals = v),
+                slider("Field of view", () -> s.auraFov, v -> s.auraFov = v, 30, 360, 10),
+                toggle("Multi-target", () -> s.auraMulti, v -> s.auraMulti = v),
+                toggle("Rotate camera", () -> s.auraRotate, v -> s.auraRotate = v),
+                action("Legit preset", () -> Combat.preset(s, false)),
+                action("Rage preset", () -> Combat.preset(s, true)),
+                toggle("Auto Totem", () -> s.autoTotem, v -> s.autoTotem = v),
+                slider("Trigger at HP", () -> s.totemHealth, v -> s.totemHealth = v, 2, 20, 1))));
+        columns.add(new Column("Visuals", List.of(
+                toggle("Snow", () -> s.snow, v -> s.snow = v),
+                slider("Snow amount", () -> s.snowAmount, v -> s.snowAmount = v, 1, 60, 1),
+                toggle("Black sky", () -> s.blackSky, v -> s.blackSky = v),
+                toggle("No rain", () -> s.noRain, v -> s.noRain = v),
+                toggle("Permanent night", () -> s.forceNight, v -> s.forceNight = v),
                 toggle("Fullbright", () -> s.fullbright, v -> s.fullbright = v),
-                toggle("Слід", () -> s.trail, v -> s.trail = v),
-                toggle("Ефекти удару", () -> s.hitEffects, v -> s.hitEffects = v),
-                toggle("Віньєтка", () -> s.vignette, v -> s.vignette = v))));
-        columns.add(new Column("Пошук", List.of(
+                toggle("Trail", () -> s.trail, v -> s.trail = v),
+                toggle("Hit effects", () -> s.hitEffects, v -> s.hitEffects = v),
+                toggle("Vignette", () -> s.vignette, v -> s.vignette = v))));
+        columns.add(new Column("World / ESP", List.of(
                 toggle("X-Ray", () -> s.xray, v -> s.xray = v),
-                action("Вибрати блоки…", () -> minecraft.setScreen(new BlockScreen(this))),
-                slider("Радіус", () -> s.xrayRadius, v -> s.xrayRadius = v, 16, 96, 8),
-                toggle("ESP гравців", () -> s.playerEsp, v -> s.playerEsp = v),
-                toggle("ESP скринь", () -> s.chestEsp, v -> s.chestEsp = v),
-                toggle("Чия скриня", () -> s.chestLabel, v -> s.chestLabel = v),
-                action("3D скриня", () -> minecraft.setScreen(new ChestViewScreen(this))),
-                toggle("Лінії до цілей", () -> s.tracers, v -> s.tracers = v),
-                toggle("Список поруч", () -> s.radar, v -> s.radar = v),
-                toggle("Точка смерті", () -> s.deathPoint, v -> s.deathPoint = v))));
-        columns.add(new Column("Інше", List.of(
-                toggle("FPS буст", () -> s.fpsBoost, v -> s.fpsBoost = v),
-                toggle("Ультра FPS", () -> s.fpsUltra, v -> s.fpsUltra = v),
-                slider("Чанки в бусті", () -> s.boostDistance, v -> s.boostDistance = v, 2, 12, 1),
-                slider("Моби далі ніж", () -> s.cullDistance, v -> s.cullDistance = v, 16, 96, 8),
-                toggle("Клавіші + CPS", () -> s.keystrokes, v -> s.keystrokes = v),
-                toggle("Свій приціл", () -> s.crosshair, v -> s.crosshair = v),
-                toggle("Авто-інструмент", () -> s.autoTool, v -> s.autoTool = v),
+                action("Select blocks...", () -> minecraft.setScreen(new BlockScreen(this))),
+                slider("Radius", () -> s.xrayRadius, v -> s.xrayRadius = v, 16, 96, 8),
+                toggle("Player ESP", () -> s.playerEsp, v -> s.playerEsp = v),
+                toggle("Chest ESP", () -> s.chestEsp, v -> s.chestEsp = v),
+                toggle("Chest labels", () -> s.chestLabel, v -> s.chestLabel = v),
+                action("3D chest view", () -> minecraft.setScreen(new ChestViewScreen(this))),
+                toggle("Tracers", () -> s.tracers, v -> s.tracers = v),
+                toggle("Nearby list", () -> s.radar, v -> s.radar = v),
+                toggle("Death point", () -> s.deathPoint, v -> s.deathPoint = v))));
+        columns.add(new Column("Other", List.of(
+                toggle("FPS boost", () -> s.fpsBoost, v -> s.fpsBoost = v),
+                toggle("Ultra FPS", () -> s.fpsUltra, v -> s.fpsUltra = v),
+                slider("Boost chunks", () -> s.boostDistance, v -> s.boostDistance = v, 2, 12, 1),
+                slider("Cull distance", () -> s.cullDistance, v -> s.cullDistance = v, 16, 96, 8),
+                toggle("Keystrokes + CPS", () -> s.keystrokes, v -> s.keystrokes = v),
+                toggle("Custom crosshair", () -> s.crosshair, v -> s.crosshair = v),
+                toggle("Auto tool", () -> s.autoTool, v -> s.autoTool = v),
                 toggle("HUD", () -> s.hud, v -> s.hud = v),
-                toggle("HUD цілі", () -> s.targetHud, v -> s.targetHud = v),
-                toggle("Веселка", () -> s.rainbow, v -> s.rainbow = v),
-                toggle("Авто-спринт", () -> s.autoSprint, v -> s.autoSprint = v),
-                toggle("Зум [C]", () -> s.zoom, v -> s.zoom = v),
-                slider("Блюр", () -> s.blurRadius, v -> s.blurRadius = v, 0, 24, 1),
-                slider("Затемнення", () -> s.dim, v -> s.dim = v, 0, 0.8, 0.05))));
+                toggle("Target HUD", () -> s.targetHud, v -> s.targetHud = v),
+                toggle("Rainbow", () -> s.rainbow, v -> s.rainbow = v),
+                toggle("Auto sprint", () -> s.autoSprint, v -> s.autoSprint = v),
+                toggle("Zoom [C]", () -> s.zoom, v -> s.zoom = v),
+                slider("Blur", () -> s.blurRadius, v -> s.blurRadius = v, 0, 24, 1),
+                slider("Dim amount", () -> s.dim, v -> s.dim = v, 0, 0.8, 0.05))));
     }
 
     private static Entry toggle(String name, BooleanSupplier on, Consumer<Boolean> set) {
@@ -208,7 +208,7 @@ public class MenuScreen extends Screen {
                 y += rh;
             }
         }
-        g.drawCenteredString(font, "Insert / Esc: закрити", width / 2, height - 11, Ui.alpha(0x8294B0, Math.max(0.05f, open)));
+        g.drawCenteredString(font, "Insert / Esc: close", width / 2, height - 11, Ui.alpha(0x8294B0, Math.max(0.05f, open)));
     }
 
     @Override
