@@ -133,7 +133,7 @@ def main() -> int:
         },
     }
 
-    iris_config = (
+    oculus_config = (
         f"shaderPack={shader_filename}\n"
         "enableShaders=true\n"
         "enableDebugOptions=false\n"
@@ -146,7 +146,7 @@ def main() -> int:
     with zipfile.ZipFile(output, "w", compression=zipfile.ZIP_DEFLATED, compresslevel=9) as pack:
         pack.writestr("modrinth.index.json", json.dumps(index, ensure_ascii=False, indent=2))
         pack.write(mod_jar, "overrides/mods/frostclient-1.0.0.jar")
-        pack.writestr("overrides/config/iris.properties", iris_config)
+        pack.writestr("overrides/config/oculus.properties", oculus_config)
 
     print(f"Created {output}")
     print(f"Included FrostClient.jar and selected shader {shader_filename}")
