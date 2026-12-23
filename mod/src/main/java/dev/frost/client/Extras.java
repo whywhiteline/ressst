@@ -68,7 +68,7 @@ public final class Extras {
         Minecraft mc = Minecraft.getInstance();
         BlockPos d = death();
         if (d == null) return;
-        String text = "Смерть: " + d.getX() + " " + d.getY() + " " + d.getZ() + "  ("
+        String text = "Death: " + d.getX() + " " + d.getY() + " " + d.getZ() + "  ("
                 + (int) Math.sqrt(d.distSqr(mc.player.blockPosition())) + " м)";
         g.drawString(mc.font, text, 6, g.guiHeight() - 34, 0xFFFF9090);
     }
@@ -92,8 +92,8 @@ public final class Extras {
         key(g, "A", x, y + 21, 20, mc.options.keyLeft.isDown());
         key(g, "S", x + 21, y + 21, 20, mc.options.keyDown.isDown());
         key(g, "D", x + 42, y + 21, 20, mc.options.keyRight.isDown());
-        key(g, "ЛКМ " + cps(LEFT), x, y + 42, 31, mc.options.keyAttack.isDown());
-        key(g, "ПКМ " + cps(RIGHT), x + 32, y + 42, 30, mc.options.keyUse.isDown());
+        key(g, "LMB " + cps(LEFT), x, y + 42, 31, mc.options.keyAttack.isDown());
+        key(g, "RMB " + cps(RIGHT), x + 32, y + 42, 30, mc.options.keyUse.isDown());
         key(g, "───", x, y + 63, 62, mc.options.keyJump.isDown());
     }
 
