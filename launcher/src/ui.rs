@@ -1,4 +1,4 @@
-//! Інтерфейс: власна рамка вікна, три вкладки, анімований зимовий фон.
+//! Frost Client desktop launcher UI.
 use crate::{game, skin};
 use eframe::egui::{
     self, pos2, vec2, Align2, Color32, FontFamily, FontId, Painter, Pos2, Rect, Rounding, Sense, Stroke,
@@ -8,9 +8,8 @@ use std::{path::PathBuf, sync::mpsc};
 const OPEN_TIME: f64 = 0.45;
 const CLOSE_TIME: f64 = 0.3;
 const ACCENT: Color32 = Color32::from_rgb(255, 174, 112);
-const VIOLET: Color32 = Color32::from_rgb(205, 126, 178);
 const TEXT: Color32 = Color32::from_rgb(236, 244, 255);
-const MUTED: Color32 = Color32::from_rgb(134, 152, 184);
+const MUTED: Color32 = Color32::from_rgb(190, 171, 165);
 const GOOD: Color32 = Color32::from_rgb(120, 220, 170);
 const WARN: Color32 = Color32::from_rgb(255, 195, 112);
 const BAD: Color32 = Color32::from_rgb(255, 118, 126);
@@ -86,7 +85,7 @@ fn setup_style(ctx: &egui::Context) {
     let mut v = egui::Visuals::dark();
     v.override_text_color = Some(TEXT);
     v.extreme_bg_color = Color32::from_rgb(24, 15, 32);
-    v.selection.bg_fill = Color32::from_rgb(146, 74, 88);
+    v.selection.bg_fill = Color32::from_rgb(133, 75, 72);
     v.selection.stroke = Stroke::new(1.0_f32, ACCENT);
     ctx.set_visuals(v);
 }
@@ -215,7 +214,7 @@ impl App {
     }
 }
 
-// ───────────────────────── малювання ─────────────────────────
+// ───────────────────────── rendering ─────────────────────────
 
 fn quad(p: &Painter, pts: [Pos2; 4], colors: [Color32; 4]) {
     let mut m = egui::Mesh::default();
@@ -229,172 +228,160 @@ fn quad(p: &Painter, pts: [Pos2; 4], colors: [Color32; 4]) {
 
 /// Небо, полярне сяйво, гори та сніг.
 fn scenery(p: &Painter, r: Rect, t: f32) {
-    // Warm winter sunset, violet mountains and soft snowfall.
-    let top = Color32::from_rgb(17, 20, 48);
-    let bottom = Color32::from_rgb(164, 83, 98);
-    quad(p, [r.left_top(), r.right_top(), r.right_bottom(), r.left_bottom()], [top, top, bottom, bottom]);
-
-    let sun = pos2(r.left() + r.width() * 0.57, r.top() + r.height() * 0.62);
-    for layer in (0..12).rev() {
-        let radius = 48.0 + layer as f32 * 9.0;
-        p.circle_filled(sun, radius, Color32::from_rgba_unmultiplied(255, 154, 104, 3 + (11 - layer) as u8));
-    }
-    p.circle_filled(sun, 48.0, Color32::from_rgb(255, 194, 133));
-    p.circle_filled(sun + vec2(-8.0, -8.0), 34.0, Color32::from_rgb(255, 211, 157));
-
-    for i in 0..46u32 {
-        let h = i.wrapping_mul(2_246_822_519);
-        let x = r.left() + (h % 997) as f32 / 997.0 * r.width();
-        let y = r.top() + ((h >> 11) % 613) as f32 / 613.0 * r.height() * 0.48;
-        let blink = 0.45 + 0.55 * (t * 1.1 + i as f32).sin();
-        p.circle_filled(pos2(x, y), 0.8, Color32::from_white_alpha((36.0 + 105.0 * blink) as u8));
-    }
-
-    // A festive string of lights.
-    let garland = |u: f32| r.top() + 58.0 + (u * 5.0).sin() * 10.0;
-    for i in 0..44 {
-        let u0 = i as f32 / 44.0;
-        let u1 = (i + 1) as f32 / 44.0;
-        p.line_segment(
-            [pos2(r.left() + u0 * r.width(), garland(u0)), pos2(r.left() + u1 * r.width(), garland(u1))],
-            Stroke::new(1.4, Color32::from_rgb(42, 63, 69)),
+    // Restrained winter dusk: a warm sun, quiet ridgelines and light snowfall.
+    let top = Color32::from_rgb(27, 27, 47);
+    let middle = Color32::from_rgb(111, 65, 80);
+    let horizon = Color32::from_rgb(205, 120, 91);
+    let lower = Color32::from_rgb(53, 39, 53);
+    let bands = 32;
+    for i in 0..bands {
+        let u = i as f32 / (bands - 1) as f32;
+        let color = if u < 0.58 {
+            mix(top, middle, u / 0.58)
+        } else if u < 0.78 {
+            mix(middle, horizon, (u - 0.58) / 0.20)
+        } else {
+            mix(horizon, lower, (u - 0.78) / 0.22)
+        };
+        let y = r.top() + r.height() * i as f32 / bands as f32;
+        let next_y = r.top() + r.height() * (i + 1) as f32 / bands as f32 + 1.0;
+        p.rect_filled(
+            Rect::from_min_max(pos2(r.left(), y), pos2(r.right(), next_y)),
+            0.0,
+            color,
         );
     }
-    let bulbs = [
-        Color32::from_rgb(255, 203, 121),
-        Color32::from_rgb(255, 119, 123),
-        Color32::from_rgb(135, 222, 183),
-        Color32::from_rgb(194, 150, 255),
-    ];
-    for i in 0..22 {
-        let u = (i as f32 + 0.5) / 22.0;
-        let x = r.left() + u * r.width();
-        let y = garland(u) + 7.0 + (i % 3) as f32 * 2.0;
-        let color = bulbs[i % bulbs.len()];
-        let pulse = 0.65 + 0.35 * (t * 2.0 + i as f32).sin();
-        p.circle_filled(pos2(x, y), 7.0, color.gamma_multiply(0.10 * pulse));
-        p.circle_filled(pos2(x, y), 2.2, color.gamma_multiply(pulse));
-    }
 
-    for (layer, color, base, amp) in [
-        (0u32, Color32::from_rgb(91, 65, 107), 0.71, 116.0),
-        (1u32, Color32::from_rgb(35, 35, 66), 0.82, 78.0),
+    let sun = pos2(r.left() + r.width() * 0.68, r.top() + r.height() * 0.59);
+    p.circle_filled(sun, 76.0, Color32::from_rgba_unmultiplied(255, 164, 119, 8));
+    p.circle_filled(sun, 59.0, Color32::from_rgba_unmultiplied(255, 177, 126, 22));
+    p.circle_filled(sun, 43.0, Color32::from_rgb(255, 196, 144));
+
+    // Distant hills are deliberately simple and low contrast.
+    for (layer, color, base, amplitude, step) in [
+        (0u32, Color32::from_rgb(100, 66, 83), 0.73, 72.0, 28.0),
+        (1u32, Color32::from_rgb(48, 43, 58), 0.84, 44.0, 22.0),
     ] {
         let mut x = 0.0;
         while x < r.width() {
-            let u = x / r.width();
-            let wave = (u * 7.0 + layer as f32 * 2.3).sin() * 0.55 + (u * 17.0 + layer as f32).sin() * 0.25;
-            let y = r.top() + r.height() * base - ((wave + 0.8).max(0.0) * amp * 0.6 / 8.0).floor() * 8.0;
-            let cell = Rect::from_min_max(pos2(r.left() + x, y), pos2((r.left() + x + 16.0).min(r.right()), r.bottom()));
-            p.rect_filled(cell, 0.0, color);
-            p.rect_filled(Rect::from_min_size(cell.min, vec2(cell.width(), 3.0)), 0.0, Color32::from_rgba_unmultiplied(255, 216, 197, 84));
-            x += 16.0;
+            let u = x / r.width().max(1.0);
+            let wave = (u * 5.2 + layer as f32 * 1.7).sin() * 0.6
+                + (u * 11.0 + layer as f32).sin() * 0.22;
+            let y = r.top() + r.height() * base
+                - ((wave + 0.75).max(0.0) * amplitude / 8.0).floor() * 8.0;
+            let rect = Rect::from_min_max(
+                pos2(r.left() + x, y),
+                pos2((r.left() + x + step).min(r.right()), r.bottom()),
+            );
+            p.rect_filled(rect, 0.0, color);
+            x += step;
         }
     }
 
-    // Snowy evergreen silhouettes.
-    for i in 0..13 {
-        let u = (i as f32 + 0.35) / 13.0;
-        let x = r.left() + u * r.width() + (i as f32 * 17.0).sin() * 13.0;
-        let ground = r.top() + r.height() * (0.79 + (i % 3) as f32 * 0.025);
-        let height = 42.0 + (i % 4) as f32 * 9.0;
-        let width = height * 0.43;
-        let color = if i % 2 == 0 { Color32::from_rgb(19, 42, 55) } else { Color32::from_rgb(30, 48, 65) };
+    // A few dark fir silhouettes frame the edge, instead of filling the scene.
+    for (i, u, height) in [
+        (0usize, 0.07f32, 72.0f32),
+        (1, 0.16, 52.0),
+        (2, 0.88, 62.0),
+        (3, 0.96, 86.0),
+    ] {
+        let x = r.left() + r.width() * u;
+        let ground = r.top() + r.height() * (0.88 + (i % 2) as f32 * 0.025);
+        let half = height * 0.22;
+        let color = if i % 2 == 0 {
+            Color32::from_rgb(22, 37, 49)
+        } else {
+            Color32::from_rgb(29, 39, 53)
+        };
         for tier in 0..3 {
-            let y = ground - height + tier as f32 * height * 0.25;
-            let half = width * (1.0 - tier as f32 * 0.23);
+            let y = ground - height + tier as f32 * height * 0.24;
+            let width = half * (1.0 - tier as f32 * 0.20);
             p.add(egui::Shape::convex_polygon(
-                vec![pos2(x, y), pos2(x - half, y + height * 0.34), pos2(x + half, y + height * 0.34)],
+                vec![
+                    pos2(x, y),
+                    pos2(x - width, y + height * 0.38),
+                    pos2(x + width, y + height * 0.38),
+                ],
                 color,
                 Stroke::NONE,
             ));
         }
-        p.rect_filled(Rect::from_min_size(pos2(x - 2.0, ground - 8.0), vec2(4.0, 8.0)), 1.0, Color32::from_rgb(80, 54, 57));
     }
 
-    for i in 0..115u32 {
+    // Fine, slow snow; kept sparse so the interface remains readable.
+    for i in 0..42u32 {
         let h = i.wrapping_mul(2_654_435_761);
-        let depth = (h >> 8 & 3) as f32;
-        let x = (h % 1000) as f32 / 1000.0 * r.width() + (t * 0.6 + i as f32).sin() * 14.0;
-        let y = ((h >> 10) % 1000) as f32 / 1000.0 * r.height() + t * (16.0 + depth * 14.0);
-        let pos = pos2(r.left() + x.rem_euclid(r.width().max(1.0)), r.top() + y % r.height().max(1.0));
-        p.circle_filled(pos, 0.7 + depth * 0.55, Color32::from_white_alpha(45 + depth as u8 * 38));
+        let depth = (h >> 8 & 2) as f32;
+        let x = (h % 1000) as f32 / 1000.0 * r.width()
+            + (t * 0.24 + i as f32).sin() * 7.0;
+        let y = ((h >> 10) % 1000) as f32 / 1000.0 * r.height()
+            + t * (9.0 + depth * 4.0);
+        let pos = pos2(
+            r.left() + x.rem_euclid(r.width().max(1.0)),
+            r.top() + y % r.height().max(1.0),
+        );
+        p.circle_filled(pos, 0.7 + depth * 0.3, Color32::from_white_alpha(58 + depth as u8 * 24));
     }
 }
 fn panel(p: &Painter, r: Rect) {
-    p.rect_filled(r.translate(vec2(0.0, 6.0)).expand(2.0), 22.0, Color32::from_black_alpha(45));
-    p.rect_filled(r, 20.0, Color32::from_rgba_unmultiplied(16, 28, 58, 188));
-    // м'який блик зверху
-    for i in 0..4 {
-        let strip = Rect::from_min_max(r.min + vec2(1.0, 1.0), pos2(r.right() - 1.0, r.top() + 14.0 + i as f32 * 8.0));
-        p.rect_filled(strip, Rounding { nw: 19.0, ne: 19.0, sw: 8.0, se: 8.0 }, Color32::from_white_alpha(2));
-    }
-    p.rect_stroke(r, 20.0, Stroke::new(1.0_f32, Color32::from_rgba_unmultiplied(170, 210, 255, 55)));
-    // відблиск біжить по верхньому краю
-    let t = p.ctx().input(|i| i.time) as f32;
-    let x = r.left() + 20.0 + (t * 0.18).fract() * (r.width() - 100.0);
-    p.line_segment([pos2(x, r.top() + 0.5), pos2(x + 60.0, r.top() + 0.5)], Stroke::new(1.5_f32, Color32::from_white_alpha(130)));
-}
-
-/// "Рідкі" краплі, що повільно міняють форму.
-fn liquid(p: &Painter, r: Rect, t: f32) {
-    for (k, color) in [(0.0f32, ACCENT), (1.0, VIOLET), (2.0, Color32::from_rgb(255, 125, 115))] {
-        let c = r.center()
-            + vec2((t * 0.21 + k * 2.1).cos() * r.width() * 0.33, (t * 0.17 + k * 1.7).sin() * r.height() * 0.3);
-        for layer in 0..14 {
-            let size = 118.0 - layer as f32 * 7.0;
-            let points = (0..48)
-                .map(|i| {
-                    let an = i as f32 / 48.0 * std::f32::consts::TAU;
-                    let wobble = 1.0 + 0.05 * (an * 2.0 + t * 1.1 + k).sin() + 0.025 * (an * 3.0 - t * 0.8).sin();
-                    c + vec2(an.cos(), an.sin()) * size * wobble
-                })
-                .collect();
-            p.add(egui::Shape::convex_polygon(points, color.gamma_multiply(0.012), Stroke::NONE));
-        }
-    }
+    p.rect_filled(r.translate(vec2(0.0, 5.0)).expand(1.0), 20.0, Color32::from_black_alpha(52));
+    p.rect_filled(r, 19.0, Color32::from_rgba_unmultiplied(28, 23, 34, 222));
+    p.rect_stroke(
+        r,
+        19.0,
+        Stroke::new(1.0, Color32::from_rgba_unmultiplied(236, 185, 157, 54)),
+    );
 }
 
 /// Кнопка з плавним підсвічуванням.
 fn button(ui: &mut egui::Ui, r: Rect, label: &str, primary: bool) -> bool {
     let resp = ui.interact(r, ui.id().with(label), Sense::click());
-    let h = ui.ctx().animate_bool(resp.id, resp.hovered());
+    let hovered = ui.ctx().animate_bool(resp.id, resp.hovered());
     let fill = if primary {
-        mix(Color32::from_rgb(36, 112, 214), Color32::from_rgb(58, 146, 246), h)
+        mix(
+            Color32::from_rgb(151, 83, 75),
+            Color32::from_rgb(180, 100, 81),
+            hovered,
+        )
     } else {
-        mix(Color32::from_rgb(26, 39, 70), Color32::from_rgb(42, 64, 108), h)
+        mix(
+            Color32::from_rgb(42, 34, 45),
+            Color32::from_rgb(61, 45, 51),
+            hovered,
+        )
     };
     let p = ui.painter();
-    p.rect_filled(r, 11.0, fill);
-    p.rect_stroke(r, 11.0, Stroke::new(1.0_f32, alpha(ACCENT, (30.0 + 150.0 * h) as u8)));
-    p.text(r.center(), Align2::CENTER_CENTER, label, semi(14.0), TEXT);
+    p.rect_filled(r, 12.0, fill);
+    p.rect_stroke(r, 12.0, Stroke::new(1.0, alpha(ACCENT, (38.0 + 70.0 * hovered) as u8)));
+    p.text(r.center(), Align2::CENTER_CENTER, label, semi(13.0), TEXT);
     resp.on_hover_cursor(egui::CursorIcon::PointingHand).clicked()
 }
-
-fn play_button(ui: &mut egui::Ui, r: Rect, t: f32) -> bool {
+fn play_button(ui: &mut egui::Ui, r: Rect, _t: f32) -> bool {
     let resp = ui.interact(r, ui.id().with("play"), Sense::click());
-    let h = ui.ctx().animate_bool(resp.id, resp.hovered());
-    let r = r.expand(h * 2.0);
+    let hovered = ui.ctx().animate_bool(resp.id, resp.hovered());
+    let fill = mix(
+        Color32::from_rgb(159, 86, 72),
+        Color32::from_rgb(190, 105, 79),
+        hovered,
+    );
     let p = ui.painter();
-    let pulse = 0.5 + 0.5 * (t * 2.0).sin();
-    for i in 1..10 {
-        let a = (16.0 + 14.0 * h + 6.0 * pulse) * (1.0 - i as f32 / 10.0);
-        p.rect_filled(r.expand(i as f32 * 2.4), 18.0 + i as f32 * 2.0, alpha(ACCENT, a as u8));
-    }
-    // суцільна основа дає заокруглені краї, градієнт лягає між ними
-    let left = mix(Color32::from_rgb(238, 112, 108), Color32::from_rgb(255, 157, 111), h);
-    let right = mix(Color32::from_rgb(156, 82, 143), Color32::from_rgb(203, 112, 153), h);
-    p.rect_filled(Rect::from_min_max(r.min, pos2(r.left() + 36.0, r.bottom())), Rounding { nw: 18.0, sw: 18.0, ne: 0.0, se: 0.0 }, left);
-    p.rect_filled(Rect::from_min_max(pos2(r.right() - 36.0, r.top()), r.max), Rounding { ne: 18.0, se: 18.0, nw: 0.0, sw: 0.0 }, right);
-    let (a, b) = (r.left() + 36.0, r.right() - 36.0);
-    quad(p, [pos2(a, r.top()), pos2(b, r.top()), pos2(b, r.bottom()), pos2(a, r.bottom())], [left, right, right, left]);
-    // значок «play» і напис
-    let c = pos2(r.center().x - 62.0, r.center().y);
-    p.add(egui::Shape::convex_polygon(vec![c + vec2(-7.0, -11.0), c + vec2(12.0, 0.0), c + vec2(-7.0, 11.0)], Color32::WHITE, Stroke::NONE));
-    p.text(r.center() + vec2(16.0, 0.0), Align2::CENTER_CENTER, "PLAY", heavy(28.0), Color32::WHITE);
+    p.rect_filled(r, 18.0, fill);
+    p.rect_stroke(r, 18.0, Stroke::new(1.0, Color32::from_rgba_unmultiplied(255, 210, 176, 76)));
+    let icon = pos2(r.left() + 38.0, r.center().y);
+    p.add(egui::Shape::convex_polygon(
+        vec![icon + vec2(-5.0, -8.0), icon + vec2(8.0, 0.0), icon + vec2(-5.0, 8.0)],
+        Color32::WHITE,
+        Stroke::NONE,
+    ));
+    p.text(
+        pos2(r.center().x + 10.0, r.center().y),
+        Align2::CENTER_CENTER,
+        "LAUNCH GAME",
+        semi(20.0),
+        Color32::WHITE,
+    );
     resp.on_hover_cursor(egui::CursorIcon::PointingHand).clicked()
 }
-
 /// Голова зі скіна (обличчя + верхній шар) як аватар.
 fn avatar(p: &Painter, tex: &egui::TextureHandle, r: Rect) {
     for (u, grow) in [(8.0, 0.0), (40.0, 2.0)] {
@@ -446,7 +433,7 @@ impl App {
 
     fn sidebar(&mut self, ui: &mut egui::Ui, side: Rect) {
         let p = ui.painter().clone();
-        p.rect_filled(side, Rounding { nw: 16.0, sw: 16.0, ne: 0.0, se: 0.0 }, Color32::from_rgb(8, 12, 26));
+        p.rect_filled(side, Rounding { nw: 16.0, sw: 16.0, ne: 0.0, se: 0.0 }, Color32::from_rgb(21, 18, 29));
         p.text(side.min + vec2(26.0, 28.0), Align2::LEFT_TOP, "FROST", heavy(28.0), ACCENT);
         p.text(side.min + vec2(27.0, 61.0), Align2::LEFT_TOP, "C L I E N T", semi(11.0), MUTED);
         let target = side.top() + 116.0 + self.tab as usize as f32 * 50.0;
@@ -495,10 +482,10 @@ impl App {
     fn home(&mut self, ui: &mut egui::Ui, tex: &egui::TextureHandle, r: Rect, t: f32) {
         let p = ui.painter().clone();
         let o = r.min;
-        p.text(o + vec2(40.0, 72.0), Align2::LEFT_TOP, "WINTER EDITION", semi(14.0), ACCENT);
-        p.text(o + vec2(38.0, 96.0), Align2::LEFT_TOP, "Ready for\na winter run?", heavy(46.0), TEXT);
+        p.text(o + vec2(40.0, 72.0), Align2::LEFT_TOP, "FROST CLIENT  /  WINTER UPDATE", semi(12.0), ACCENT);
+        p.text(o + vec2(38.0, 100.0), Align2::LEFT_TOP, "Ready when\nyou are.", heavy(48.0), TEXT);
 
-        let card = Rect::from_min_size(o + vec2(40.0, 232.0), vec2(270.0, 72.0));
+        let card = Rect::from_min_size(o + vec2(40.0, 236.0), vec2(286.0, 72.0));
         panel(&p, card);
         avatar(&p, tex, Rect::from_min_size(card.min + vec2(16.0, 14.0), vec2(44.0, 44.0)));
         let nick = if self.cfg.nick.is_empty() { "No username" } else { &self.cfg.nick };
@@ -521,7 +508,7 @@ impl App {
         self.model(ui, tex, area, 9.6, t);
 
         if self.launching.is_none()
-            && play_button(ui, Rect::from_min_size(o + vec2(40.0, 468.0), vec2(300.0, 70.0)), t)
+            && play_button(ui, Rect::from_min_size(o + vec2(40.0, 468.0), vec2(300.0, 66.0)), t)
         {
             self.play(ui.ctx());
         }
@@ -722,7 +709,6 @@ impl eframe::App for App {
             let side = Rect::from_min_size(full.min, vec2(200.0, full.height()));
             let main = Rect::from_min_max(pos2(side.right(), full.top()), full.max);
             scenery(&ui.painter().with_clip_rect(main), main, t);
-            liquid(&ui.painter().with_clip_rect(main), main, t);
             self.sidebar(ui, side);
             self.titlebar(ui, full);
             let k = (((now - self.tab_since) / 0.4) as f32).clamp(0.0, 1.0);
