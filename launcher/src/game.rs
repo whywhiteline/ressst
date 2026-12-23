@@ -105,7 +105,7 @@ pub fn instance_dir(dir: &Path) -> PathBuf {
 }
 
 pub fn mod_installed(dir: &Path) -> bool {
-    dir.join("mods").join(MOD_JAR).is_file()
+    instance_dir(dir).join("mods").join(MOD_JAR).is_file()
 }
 
 #[cfg(bundled_mod)]
@@ -122,8 +122,9 @@ fn find_jar() -> Option<PathBuf> {
 }
 
 pub fn install_mod(dir: &Path) -> Result<(), String> {
-    // CrustCore launches with the selected .minecraft folder as its game directory.
-    let mods = dir.join("mods");
+    // Match the Forge profile's effective game directory when the launcher
+    // stores a dedicated mods folder alongside a version profile.
+    let mods = instance_dir(dir).join("mods");
     let target = mods.join(MOD_JAR);
     let bytes = match BUNDLED {
         Some(b) => b.to_vec(),
