@@ -6,6 +6,10 @@ on:
     branches: [main, master, "feat/**"]
   workflow_dispatch:
 
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
 permissions:
   contents: write
 
@@ -43,4 +47,4 @@ jobs:
         shell: bash
         env:
           GH_TOKEN: ${{ github.token }}
-        run: gh release create "build-$GITHUB_RUN_NUMBER" FrostLauncher.exe FrostClient.mrpack --title "Frost Client $GITHUB_RUN_NUMBER" --notes "Frost Launcher EXE та Modrinth-пакет для Prism/Modrinth App (потрібна ліцензія Minecraft)." --target "$GITHUB_SHA"
+        run: gh release create "build-$GITHUB_RUN_NUMBER" FrostLauncher.exe FrostClient.mrpack --title "Frost Client $GITHUB_RUN_NUMBER" --notes "Frost Launcher EXE and Modrinth pack for Prism/Modrinth App (Minecraft license required)." --target "$GITHUB_SHA"
