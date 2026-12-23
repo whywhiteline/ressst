@@ -1,33 +1,45 @@
-# Frost Client (Minecraft 1.20.1, Forge 47.3.0)
+# Frost Client
 
-## Готові файли
-Після успішної збірки в **Releases** доступні:
-- \`FrostLauncher.exe\` — власний лаунчер Frost Client з прямим запуском через Microsoft.
-- \`FrostClient.mrpack\` — пакет для імпорту в сумісний лаунчер, зокрема Modrinth App або Prism Launcher.
+Minecraft 1.20.1 · Forge 47.3.0
 
-## Власний лаунчер
-1. Запусти \`FrostLauncher.exe\`.
-2. У налаштуваннях перевір шлях до папки \`.minecraft\` і вибери обсяг памʼяті.
-3. Натисни **Грати**. Frost Client сам підготує Minecraft 1.20.1, Forge 47.3.0, моди та запустить гру.
-4. Під час першого запуску відкриється офіційна сторінка входу Microsoft. Підтверди вхід там; пароль вводиться лише на сайті Microsoft. Надалі лаунчер спробує оновлювати збережену сесію автоматично.
+## Release files
 
-## Імпорт у Modrinth App або Prism Launcher
-1. Завантаж \`FrostClient.mrpack\` із **Releases**.
-2. Установи сумісний лаунчер та додай у ньому свій Microsoft-акаунт із правом запускати Minecraft Java Edition.
-3. Імпортуй файл \`FrostClient.mrpack\` як modpack.
-4. Лаунчер завантажить Forge, Oculus, Embeddium і MakeUp Ultra Fast, а також встановить Frost Client та його конфігурацію.
+Each successful build publishes two files:
 
-Файл \`.mrpack\` не містить Minecraft. Він описує потрібну версію гри, Forge та файли модів/шейдерів. Сумісний лаунчер сам завантажує їх і виконує авторизацію.
+- \`FrostLauncher.exe\` — the Frost Client launcher. It installs the client mod and shader support, then opens the Minecraft launcher you select.
+- \`FrostClient.mrpack\` — a modpack that can be imported into Modrinth App or Prism Launcher.
 
-## Шейдери
-Пакет містить **MakeUp - Ultra Fast** та налаштування Oculus для його вибору. Це shader pack із налаштовуваними ефектами; дальність тіней початково виставлена на 8 чанків. Зміни параметри якості в грі, якщо потрібен вищий FPS.
+## Using FrostLauncher.exe
 
-## Клавіші в грі
-Insert — меню, R — KillAura, C (тримати) — зум.
+1. Run \`FrostLauncher.exe\`.
+2. Open **Settings** and verify the Minecraft game folder.
+3. Leave **Minecraft launcher** blank to use the official launcher, or select your launcher executable (\`.exe\` or \`.jar\`).
+4. Click **Play**. Frost Client installs its mod, Oculus, Embeddium and the MakeUp - Ultra Fast shader pack.
+5. Frost Client opens your selected launcher. In that launcher, choose the **Frost Client** Forge 1.20.1 profile and press **Play**.
 
-Вміст скринь: увімкни «ESP скринь» і «Вміст скринь», наведи приціл на скриню. В одиночній грі видно одразу, на сервері лише після того, як ти її раз відкрив.
+For the official launcher, Frost Client creates the profile and applies the selected memory limit. For a custom launcher, select the Forge 1.20.1 instance that uses the game folder configured in Frost Client. Your chosen launcher handles account sign-in.
 
-## Важливо
-- Для гри потрібне право запускати Minecraft Java Edition; безкоштовний сторонній лаунчер сам по собі не надає ліцензію.
-- KillAura і авто-тотем на чужих серверах вважаються читами, за них банять.
-- Скін із лаунчера в грі бачиш тільки ти.
+## Importing FrostClient.mrpack
+
+1. Download \`FrostClient.mrpack\` from **Releases**.
+2. Add your Minecraft Java Edition account to Modrinth App or Prism Launcher.
+3. Import \`FrostClient.mrpack\` as a modpack.
+4. The launcher downloads Forge, Oculus, Embeddium and MakeUp - Ultra Fast, then installs the Frost Client mod and its shader configuration.
+
+The \`.mrpack\` file does not contain Minecraft itself. A compatible launcher downloads game files and handles account authentication.
+
+## Shaders
+
+The pack includes **MakeUp - Ultra Fast** with Oculus configured to select it automatically. Shadow distance starts at 8 chunks. Adjust shader quality in-game if you need more FPS.
+
+## In-game controls
+
+- **Insert** — open/close the Frost Client menu.
+- **R** — toggle KillAura.
+- **C** — hold to zoom.
+
+## Notes
+
+- Minecraft Java Edition access is required. A third-party launcher does not grant a game license.
+- Some client features may be prohibited on multiplayer servers and can result in a ban. Follow each server's rules.
+- The locally selected skin is visible only on your own client.
