@@ -30,14 +30,14 @@ The \`.mrpack\` file does not contain Minecraft itself. A compatible launcher do
 
 ## Shaders
 
-Frost Client includes **E-LITE shaders 5.1**, a customizable MakeUp-based shader pack with improved lighting, sky reflections and other visual effects. Its 5.1 changelog also notes an AMD/Intel fix for pixel-locked shadows.
+Frost Client includes **E-LITE shaders** (a MakeUp - Ultra Fast edit). It offers adjustable profiles from **Minimum** and **Very Low** up to **MAX**, so it can be tuned for integrated graphics as well as stronger PCs.
 
-For integrated or low-end graphics:
-- Start with the **Medium** profile or a lower quality option in the shader settings.
-- Keep shadow distance low; Frost Client starts at **4 chunks**.
-- If FPS is still too low, use the **Shaders*** switch in the Frost Client menu. Turn it off and restart Minecraft; turn it on and restart again to restore shaders.
+For a low-end PC:
+- Start with the **Minimum** or **Very Low** profile in E-LITE's shader settings.
+- Frost Client starts with shadow distance at **4 chunks**.
+- Reduce shadow quality, reflections, bloom and other effects before increasing the profile.
 
-The shader switch writes Oculus' \`config/iris.properties\` setting. Oculus reads \`enableShaders\` when Minecraft starts, so a restart is required for the renderer change to take effect.
+Use **Visuals → Shaders** in the Frost Client menu to enable or disable shader rendering immediately. The toggle calls Oculus' runtime shader reload and does not require restarting Minecraft.
 
 ## In-game controls
 
