@@ -297,6 +297,6 @@ public final class Finder {
         double yaw = Math.toDegrees(Math.atan2(-d.x, d.z));
         double turn = ((yaw - mc.player.getYRot()) % 360 + 360) % 360;
         String[] arrows = {"↑", "↗", "→", "↘", "↓", "↙", "←", "↖"};
-        return String.format(Locale.ROOT, "%s  %.0f м %s", name, d.length(), arrows[(int) Math.round(turn / 45) % 8]);
+        return String.format(Locale.ROOT, " %s  %.0f m %s", name, d.length(), arrows[(int) Math.round(turn / 45) % 8]);
     }
 }
