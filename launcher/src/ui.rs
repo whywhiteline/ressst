@@ -551,7 +551,7 @@ impl App {
         }
         if button(ui, Rect::from_min_size(o + vec2(0.0, 174.0), vec2(w, 42.0)), "Choose PNG file", false) {
             #[cfg(windows)]
-            if let Some(f) = rfd::FileDialog::new().add_filter("Скін", &["png"]).pick_file() {
+            if let Some(f) = rfd::FileDialog::new().add_filter("Skin", &["png"]).pick_file() {
                 self.open_file(f);
             }
         }
