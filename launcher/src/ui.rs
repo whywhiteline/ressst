@@ -191,10 +191,11 @@ impl App {
                     return Err("Forge 1.20.1 was not found. Install it in the selected game folder first.".to_owned());
                 }
                 notify("Installing Frost Client...");
+                let instance = game::instance_dir(&dir);
                 game::install_mod(&dir)?;
-                game::save_skin(&game::instance_dir(&dir), &player_skin)?;
-                notify("Installing Oculus and MakeUp - Ultra Fast...");
-                let shader_message = crate::shaders::install(&dir)?;
+                game::save_skin(&instance, &player_skin)?;
+                notify("Installing Oculus and E-LITE shaders...");
+                let shader_message = crate::shaders::install(&instance)?;
                 notify(&shader_message);
                 if launcher.is_empty() {
                     notify("Preparing the Frost Client profile...");
@@ -621,7 +622,7 @@ impl App {
             let (tx, rx) = mpsc::channel();
             let (dir, ctx) = (PathBuf::from(&self.cfg.dir), ui.ctx().clone());
             std::thread::spawn(move || {
-                let _ = tx.send(crate::boost::install(&dir));
+                let _ = tx.send(crate::boost::install(&game::instance_dir(&dir)));
                 ctx.request_repaint();
             });
             self.boosting = Some(rx);
