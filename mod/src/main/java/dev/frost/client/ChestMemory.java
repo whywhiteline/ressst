@@ -34,11 +34,11 @@ import java.util.concurrent.ConcurrentHashMap;
  */
 public final class ChestMemory {
     public enum Kind {
-        MINE("Твоя скриня", 0x40A0FF),
-        WORLD("Від гри (ще не відкрита)", 0x40E080),
-        LIKELY_WORLD("Схоже, від гри", 0x90E060),
-        LIKELY_PLAYER("Схоже, поставив гравець", 0xFF5060),
-        UNKNOWN("Невідомо чия", 0xFFA020);
+        MINE("Your chest", 0x40A0FF),
+        WORLD("World-generated (unopened)", 0x40E080),
+        LIKELY_WORLD("Likely world-generated", 0x90E060),
+        LIKELY_PLAYER("Likely player-placed", 0xFF5060),
+        UNKNOWN("Unknown owner", 0xFFA020);
 
         final String label;
         final int color;
@@ -185,12 +185,12 @@ public final class ChestMemory {
     public static String describe(BlockPos pos) {
         BlockState state = Minecraft.getInstance().level.getBlockState(pos);
         Block block = state.getBlock();
-        if (block instanceof EnderChestBlock) return "Ендер-скриня";
-        if (block instanceof ShulkerBoxBlock) return "Шалкер";
-        if (block instanceof BarrelBlock) return "Бочка";
-        if (!(block instanceof ChestBlock)) return "Сховище";
-        String name = block instanceof TrappedChestBlock ? "Скриня-пастка" : "Звичайна скриня";
-        return name + (state.getValue(ChestBlock.TYPE) == ChestType.SINGLE ? " · одинарна" : " · подвійна");
+        if (block instanceof EnderChestBlock) return "Ender Chest";
+        if (block instanceof ShulkerBoxBlock) return "Shulker Box";
+        if (block instanceof BarrelBlock) return "Barrel";
+        if (!(block instanceof ChestBlock)) return "Storage";
+        String name = block instanceof TrappedChestBlock ? "Trapped Chest" : "Chest";
+        return name + (state.getValue(ChestBlock.TYPE) == ChestType.SINGLE ? " · single" : " · double");
     }
 
     /** Маленька плашка під прицілом, що плавно зʼявляється. */
@@ -206,7 +206,7 @@ public final class ChestMemory {
 
         Kind kind = pos == null ? Kind.UNKNOWN : kind(pos);
         String type = pos == null ? "Звичайна скриня · одинарна" : describe(pos);
-        String owner = pos == null ? "зразок плашки"
+        String owner = pos == null ? "preview label"
                 : kind.label + " · " + (int) Math.sqrt(pos.distSqr(mc.player.blockPosition())) + " м";
         int w = Math.max(mc.font.width(type), mc.font.width(owner)) + 24;
         int x = g.guiWidth() / 2 - w / 2;
