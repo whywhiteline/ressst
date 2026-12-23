@@ -22,7 +22,7 @@ public final class Hud {
     private static long lastFrame;
 
     public static int accent(int offset) {
-        if (!Settings.INSTANCE.rainbow) return 0xFF5AB4FF;
+        if (!Settings.INSTANCE.rainbow) return 0xFFFFAF79;
         float hue = ((System.currentTimeMillis() + offset * 120L) % 4000L) / 4000f;
         return 0xFF000000 | Mth.hsvToRgb(hue, 0.55f, 1f);
     }
@@ -56,7 +56,7 @@ public final class Hud {
         if (s.deathPoint && (Extras.death() != null || Layout.editing())) {
             Layout.begin(g, "death", 6, h - 36, 150, 11);
             if (Extras.death() != null) Extras.deathText(g);
-            else g.drawString(mc.font, "Смерть: x y z", 6, h - 34, 0xFFFF9090);
+            else g.drawString(mc.font, "Death: x y z", 6, h - 34, 0xFFFF9090);
             Layout.end(g);
         }
         Font font = mc.font;
@@ -126,7 +126,7 @@ public final class Hud {
                 p.getX(), p.getY(), p.getZ(), p.getDirection().getName().toUpperCase(Locale.ROOT));
         Layout.begin(g, "info", 6, h - 25, Math.max(font.width(pos), 60), 23);
         g.drawString(font, pos, 6, h - 12, 0xFFE0ECFA);
-        g.drawString(font, "Тотеми: " + totems, 6, h - 23, totems > 0 ? 0xFFFFD35A : 0xFFFF6B6B);
+        g.drawString(font, "Totems: " + totems, 6, h - 23, totems > 0 ? 0xFFFFD35A : 0xFFFF6B6B);
         Layout.end(g);
         Layout.begin(g, "armor", w / 2 + 96, h - 20, 72, 18);
         int ax = w / 2 + 96;
