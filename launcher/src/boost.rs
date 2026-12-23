@@ -28,18 +28,18 @@ fn download(agent: &ureq::Agent, slug: &str, mods: &Path) -> Result<(), String> 
         .map_err(|e| e.to_string())?
         .into_json()
         .map_err(|e| e.to_string())?;
-    let list = versions.as_array().ok_or("погана відповідь")?;
+    let list = versions.as_array().ok_or("invalid response")?;
     // спершу стабільні релізи, найновіший іде першим
-    let version = list.iter().find(|v| v["version_type"] == "release").or(list.first()).ok_or("немає версії для 1.20.1")?;
-    let files = version["files"].as_array().ok_or("немає файлів")?;
+    let version = list.iter().find(|v| v["version_type"] == "release").or(list.first()).ok_or("no compatible version for Minecraft 1.20.1")?;
+    let files = version["files"].as_array().ok_or("no files were returned")?;
     let file = files.iter().find(|f| f["primary"] == true).or(files.first()).ok_or("немає файлів")?;
-    let name = file["filename"].as_str().ok_or("немає назви")?;
+    let name = file["filename"].as_str().ok_or("filename is missing")?;
     if name.contains(['/', '\\']) || !name.ends_with(".jar") {
-        return Err("підозріла назва файлу".into());
+        return Err("unsafe filename returned by Modrinth".into());
     }
     let mut bytes = Vec::new();
     agent
-        .get(file["url"].as_str().ok_or("немає посилання")?)
+        .get(file["url"].as_str().ok_or("download URL is missing")?)
         .call()
         .map_err(|e| e.to_string())?
         .into_reader()
@@ -47,7 +47,7 @@ fn download(agent: &ureq::Agent, slug: &str, mods: &Path) -> Result<(), String> 
         .read_to_end(&mut bytes)
         .map_err(|e| e.to_string())?;
     if Some(sha1_smol::Sha1::from(&bytes).digest().to_string().as_str()) != file["hashes"]["sha1"].as_str() {
-        return Err("файл пошкоджений під час завантаження".into());
+        return Err("downloaded file failed SHA-1 verification".into());
     }
     fs::write(mods.join(name), bytes).map_err(|e| e.to_string())
 }
@@ -71,12 +71,12 @@ pub fn install(game_dir: &Path) -> Result<String, String> {
         }
     }
     if !failed.is_empty() {
-        return Err(format!("Не вдалося: {}", failed.join("; ")));
+        return Err(format!("Installation failed: {}", failed.join("; ")));
     }
     Ok(match (added.is_empty(), kept.is_empty()) {
-        (true, _) => "Моди на FPS (або OptiFine) вже стоять".into(),
-        (false, true) => format!("Встановлено: {}", added.join(", ")),
-        (false, false) => format!("Встановлено: {}. Уже були: {}", added.join(", "), kept.join(", ")),
+        (true, _) => "Performance mods (or OptiFine) are already installed".into(),
+        (false, true) => format!("Installed: {}", added.join(", ")),
+        (false, false) => format!("Installed: {}. Already present: {}", added.join(", "), kept.join(", ")),
     })
 }
 
@@ -103,7 +103,7 @@ pub fn install_shader_support(game_dir: &Path) -> Result<String, String> {
         }
     }
     Ok(match (installed.is_empty(), already.is_empty()) {
-        (true, _) => "Embeddium та Oculus уже встановлені".into(),
+        (true, _) => "Embeddium and Oculus are already installed".into(),
         (false, true) => format!("Встановлено: {}", installed.join(", ")),
         (false, false) => format!("Встановлено: {}. Уже були: {}", installed.join(", "), already.join(", ")),
     })
@@ -114,7 +114,7 @@ mod tests {
     use super::*;
 
     #[test]
-    #[ignore = "потрібен інтернет, запускається на GitHub"]
+    #[ignore = "requires internet access; runs on GitHub Actions"]
     fn downloads_all_mods() {
         let dir = std::env::temp_dir().join(format!("frost-boost-{}", std::process::id()));
         let message = install(&dir).unwrap();
@@ -122,7 +122,7 @@ mod tests {
         for f in fs::read_dir(dir.join("mods")).unwrap().flatten() {
             println!("{}", f.file_name().to_string_lossy());
         }
-        assert!(install(&dir).unwrap().contains("вже стоять"));
+        assert!(install(&dir).unwrap().contains("already installed"));
         fs::remove_dir_all(dir).unwrap();
     }
 }
