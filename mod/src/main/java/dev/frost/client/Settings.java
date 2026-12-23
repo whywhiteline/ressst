@@ -3,6 +3,9 @@ package dev.frost.client;
 import com.google.gson.Gson;
 import com.google.gson.GsonBuilder;
 import net.minecraftforge.fml.loading.FMLPaths;
+import net.minecraft.client.Minecraft;
+
+import java.lang.reflect.InvocationTargetException;
 
 import java.io.IOException;
 import java.io.InputStream;
@@ -78,47 +81,73 @@ public final class Settings {
         return FMLPaths.CONFIGDIR.get().resolve("frostclient.json");
     }
 
-    private static Path irisFile() {
-        return FMLPaths.CONFIGDIR.get().resolve("iris.properties");
+    private static Path oculusFile() {
+        return FMLPaths.CONFIGDIR.get().resolve("oculus.properties");
     }
 
     private static boolean readShadersEnabled() {
-        Path path = irisFile();
-        if (!Files.exists(path)) return true;
+        Path oculus = oculusFile();
+        Path oldFrostFile = FMLPaths.CONFIGDIR.get().resolve("iris.properties");
         Properties properties = new Properties();
-        try (InputStream input = Files.newInputStream(path)) {
-            properties.load(input);
+
+        try {
+            if (Files.exists(oculus)) {
+                try (InputStream input = Files.newInputStream(oculus)) {
+                    properties.load(input);
+                }
+            }
+
+            // Previous Frost builds wrote the switch to the wrong filename.
+            // Migrate only files marked by Frost, preserving the user's intended
+            // OFF state and leaving unrelated Iris configs untouched.
+            if (Files.exists(oldFrostFile)) {
+                String legacyText = Files.readString(oldFrostFile, StandardCharsets.ISO_8859_1);
+                if (legacyText.contains("Frost Client shader toggle")) {
+                    Properties legacy = new Properties();
+                    try (InputStream input = Files.newInputStream(oldFrostFile)) {
+                        legacy.load(input);
+                    }
+                    String oldValue = legacy.getProperty("enableShaders");
+                    if (oldValue != null) {
+                        properties.setProperty("enableShaders", oldValue);
+                        Files.createDirectories(oculus.getParent());
+                        try (OutputStream output = Files.newOutputStream(oculus)) {
+                            properties.store(output, "Oculus shader settings migrated by Frost Client");
+                        }
+                    }
+                    Files.deleteIfExists(oldFrostFile);
+                }
+            }
             return !"false".equalsIgnoreCase(properties.getProperty("enableShaders", "true"));
         } catch (IOException | RuntimeException e) {
-            FrostClient.LOGGER.warn("Could not read Iris shader settings", e);
+            FrostClient.LOGGER.warn("Could not read or migrate Oculus shader settings", e);
             return true;
         }
     }
 
     /**
-     * Writes Oculus/Iris' supported switch. Oculus reads it at startup, so the
-     * player must restart Minecraft for the renderer pipeline to be rebuilt.
+     * Toggle Oculus through its runtime API. Oculus saves oculus.properties and
+     * rebuilds the active rendering pipeline immediately; no restart is needed.
      */
     public static void setShadersEnabled(boolean enabled) {
-        INSTANCE.shadersEnabled = enabled;
-        Path path = irisFile();
-        Properties properties = new Properties();
-        if (Files.exists(path)) {
-            try (InputStream input = Files.newInputStream(path)) {
-                properties.load(input);
-            } catch (IOException e) {
-                FrostClient.LOGGER.warn("Could not load Iris settings before changing shader state", e);
-                return;
-            }
-        }
-        properties.setProperty("enableShaders", Boolean.toString(enabled));
         try {
-            Files.createDirectories(path.getParent());
-            try (OutputStream output = Files.newOutputStream(path)) {
-                properties.store(output, "Frost Client shader toggle (restart Minecraft to apply)");
+            Class<?> iris = Class.forName("net.irisshaders.iris.Iris");
+            iris.getMethod("toggleShaders", Minecraft.class, boolean.class)
+                    .invoke(null, Minecraft.getInstance(), enabled);
+            INSTANCE.shadersEnabled = enabled;
+        } catch (InvocationTargetException e) {
+            Throwable cause = e.getCause() == null ? e : e.getCause();
+            FrostClient.LOGGER.error("Oculus could not toggle shaders", cause);
+            if (Minecraft.getInstance().player != null) {
+                Minecraft.getInstance().player.displayClientMessage(
+                        net.minecraft.network.chat.Component.literal("Could not change shader state: " + cause.getMessage()), false);
             }
-        } catch (IOException e) {
-            FrostClient.LOGGER.warn("Could not save Iris shader state", e);
+        } catch (ReflectiveOperationException | LinkageError e) {
+            FrostClient.LOGGER.error("Oculus runtime toggle API is unavailable", e);
+            if (Minecraft.getInstance().player != null) {
+                Minecraft.getInstance().player.displayClientMessage(
+                        net.minecraft.network.chat.Component.literal("Oculus shader toggle is unavailable. Check that Oculus is installed."), false);
+            }
         }
     }
 
