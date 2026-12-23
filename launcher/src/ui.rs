@@ -7,13 +7,13 @@ use std::{path::PathBuf, sync::mpsc};
 
 const OPEN_TIME: f64 = 0.45;
 const CLOSE_TIME: f64 = 0.3;
-const ACCENT: Color32 = Color32::from_rgb(92, 196, 255);
-const VIOLET: Color32 = Color32::from_rgb(150, 112, 255);
+const ACCENT: Color32 = Color32::from_rgb(255, 174, 112);
+const VIOLET: Color32 = Color32::from_rgb(205, 126, 178);
 const TEXT: Color32 = Color32::from_rgb(236, 244, 255);
 const MUTED: Color32 = Color32::from_rgb(134, 152, 184);
-const GOOD: Color32 = Color32::from_rgb(94, 230, 168);
-const WARN: Color32 = Color32::from_rgb(255, 190, 92);
-const BAD: Color32 = Color32::from_rgb(255, 122, 134);
+const GOOD: Color32 = Color32::from_rgb(120, 220, 170);
+const WARN: Color32 = Color32::from_rgb(255, 195, 112);
+const BAD: Color32 = Color32::from_rgb(255, 118, 126);
 
 #[derive(Clone, Copy, PartialEq)]
 enum Tab {
@@ -85,8 +85,8 @@ fn setup_style(ctx: &egui::Context) {
 
     let mut v = egui::Visuals::dark();
     v.override_text_color = Some(TEXT);
-    v.extreme_bg_color = Color32::from_rgb(9, 14, 28);
-    v.selection.bg_fill = Color32::from_rgb(38, 96, 168);
+    v.extreme_bg_color = Color32::from_rgb(24, 15, 32);
+    v.selection.bg_fill = Color32::from_rgb(146, 74, 88);
     v.selection.stroke = Stroke::new(1.0_f32, ACCENT);
     ctx.set_visuals(v);
 }
@@ -111,7 +111,7 @@ impl App {
             tab: Tab::Home,
             yaw: 0.45,
             spin: false,
-            status: ("Готовий до гри".into(), MUTED),
+            status: ("Ready to play".into(), MUTED),
             loading: None,
             forge: None,
             installed: false,
@@ -143,7 +143,7 @@ impl App {
             ctx.request_repaint();
         });
         self.loading = Some(rx);
-        self.status = ("Шукаю твій скін…".into(), MUTED);
+        self.status = ("Looking up your skin...".into(), MUTED);
     }
 
     fn set_skin(&mut self, s: skin::Skin) {
@@ -156,7 +156,7 @@ impl App {
         game::save_config(&self.cfg);
         let dir = game::instance_dir(&PathBuf::from(&self.cfg.dir));
         self.status = match game::save_skin(&dir, &self.skin) {
-            Ok(()) => ("Скін збережено".into(), GOOD),
+            Ok(()) => ("Skin saved".into(), GOOD),
             Err(e) => (e, BAD),
         };
     }
@@ -168,33 +168,49 @@ impl App {
         }
     }
 
-    /// Підготовка, Microsoft-вхід і прямий запуск Minecraft у фоновому потоці.
+    /// Install the client, shader support and open the selected Minecraft launcher.
     fn play(&mut self, ctx: &egui::Context) {
-        if self.launching.is_some() {
-            return;
-        }
+        if self.launching.is_some() { return; }
         game::save_config(&self.cfg);
         let dir = PathBuf::from(&self.cfg.dir);
-        if let Err(e) = game::save_skin(&game::instance_dir(&dir), &self.skin) {
-            self.status = (e, BAD);
-            return;
-        }
+        let launcher = self.cfg.launcher.clone();
+        let ram = self.cfg.ram;
+        let player_skin = skin::Skin { img: self.skin.img.clone(), slim: self.skin.slim };
 
         let (tx, rx) = mpsc::channel();
         let status_tx = tx.clone();
         let status_ctx = ctx.clone();
         let done_ctx = ctx.clone();
-        let ram = self.cfg.ram;
         std::thread::spawn(move || {
-            let result = crate::launch::launch_game(&dir, ram, move |message| {
-                let _ = status_tx.send(PlayEvent::Status(message));
+            let notify = |message: &str| {
+                let _ = status_tx.send(PlayEvent::Status(message.to_owned()));
                 status_ctx.request_repaint();
-            });
+            };
+            let result = (|| {
+                if game::find_forge(&dir).is_none() {
+                    return Err("Forge 1.20.1 was not found. Install it in the selected game folder first.".to_owned());
+                }
+                notify("Installing Frost Client...");
+                game::install_mod(&dir)?;
+                game::save_skin(&game::instance_dir(&dir), &player_skin)?;
+                notify("Installing Oculus and MakeUp - Ultra Fast...");
+                let shader_message = crate::shaders::install(&dir)?;
+                notify(&shader_message);
+                if launcher.is_empty() {
+                    notify("Preparing the Frost Client profile...");
+                    if !game::write_profile(&dir, ram)? {
+                        return Err("Could not create the Frost Client profile in the official launcher.".into());
+                    }
+                }
+                notify("Opening your Minecraft launcher...");
+                game::open_game_launcher(&launcher)?;
+                Ok(())
+            })();
             let _ = tx.send(PlayEvent::Finished(result));
             done_ctx.request_repaint();
         });
         self.launching = Some(rx);
-        self.status = ("Запускаю Frost Client…".into(), MUTED);
+        self.status = ("Preparing Frost Client...".into(), MUTED);
     }
 }
 
@@ -212,67 +228,98 @@ fn quad(p: &Painter, pts: [Pos2; 4], colors: [Color32; 4]) {
 
 /// Небо, полярне сяйво, гори та сніг.
 fn scenery(p: &Painter, r: Rect, t: f32) {
-    let top = Color32::from_rgb(7, 10, 24);
-    let bottom = Color32::from_rgb(24, 48, 92);
+    // Warm winter sunset, violet mountains and soft snowfall.
+    let top = Color32::from_rgb(17, 20, 48);
+    let bottom = Color32::from_rgb(164, 83, 98);
     quad(p, [r.left_top(), r.right_top(), r.right_bottom(), r.left_bottom()], [top, top, bottom, bottom]);
 
-    for i in 0..70u32 {
+    let sun = pos2(r.left() + r.width() * 0.57, r.top() + r.height() * 0.62);
+    for layer in (0..12).rev() {
+        let radius = 48.0 + layer as f32 * 9.0;
+        p.circle_filled(sun, radius, Color32::from_rgba_unmultiplied(255, 154, 104, 3 + (11 - layer) as u8));
+    }
+    p.circle_filled(sun, 48.0, Color32::from_rgb(255, 194, 133));
+    p.circle_filled(sun + vec2(-8.0, -8.0), 34.0, Color32::from_rgb(255, 211, 157));
+
+    for i in 0..46u32 {
         let h = i.wrapping_mul(2_246_822_519);
-        let pos = pos2(r.left() + (h % 997) as f32 / 997.0 * r.width(), r.top() + ((h >> 11) % 613) as f32 / 613.0 * r.height() * 0.55);
-        let blink = 0.5 + 0.5 * (t * 1.3 + i as f32).sin();
-        p.circle_filled(pos, 0.8, Color32::from_white_alpha((30.0 + 90.0 * blink) as u8));
+        let x = r.left() + (h % 997) as f32 / 997.0 * r.width();
+        let y = r.top() + ((h >> 11) % 613) as f32 / 613.0 * r.height() * 0.48;
+        let blink = 0.45 + 0.55 * (t * 1.1 + i as f32).sin();
+        p.circle_filled(pos2(x, y), 0.8, Color32::from_white_alpha((36.0 + 105.0 * blink) as u8));
     }
 
-    // сяйво: смуги з м'якими краями, що повільно хвилюються
-    for (k, color) in [Color32::from_rgb(52, 230, 190), ACCENT, VIOLET].into_iter().enumerate() {
-        let k = k as f32;
-        let n = 60;
-        let at = |i: i32| {
-            let u = i as f32 / n as f32;
-            let x = r.left() + u * r.width();
-            let y = r.top() + r.height() * (0.20 + k * 0.07)
-                + (u * 6.0 + t * 0.35 + k * 2.0).sin() * 30.0
-                + (u * 13.0 - t * 0.22 + k).sin() * 12.0;
-            let a = (38.0 * (0.55 + 0.45 * (u * 9.0 + t * 0.5 + k * 1.7).sin())) as u8;
-            (x, y, alpha(color, a))
-        };
-        for i in 0..n {
-            let (x0, y0, c0) = at(i);
-            let (x1, y1, c1) = at(i + 1);
-            let clear = Color32::TRANSPARENT;
-            quad(p, [pos2(x0, y0 - 80.0), pos2(x1, y1 - 80.0), pos2(x1, y1), pos2(x0, y0)], [clear, clear, c1, c0]);
-            quad(p, [pos2(x0, y0), pos2(x1, y1), pos2(x1, y1 + 18.0), pos2(x0, y0 + 18.0)], [c0, c1, clear, clear]);
-        }
+    // A festive string of lights.
+    let garland = |u: f32| r.top() + 58.0 + (u * 5.0).sin() * 10.0;
+    for i in 0..44 {
+        let u0 = i as f32 / 44.0;
+        let u1 = (i + 1) as f32 / 44.0;
+        p.line_segment(
+            [pos2(r.left() + u0 * r.width(), garland(u0)), pos2(r.left() + u1 * r.width(), garland(u1))],
+            Stroke::new(1.4, Color32::from_rgb(42, 63, 69)),
+        );
+    }
+    let bulbs = [
+        Color32::from_rgb(255, 203, 121),
+        Color32::from_rgb(255, 119, 123),
+        Color32::from_rgb(135, 222, 183),
+        Color32::from_rgb(194, 150, 255),
+    ];
+    for i in 0..22 {
+        let u = (i as f32 + 0.5) / 22.0;
+        let x = r.left() + u * r.width();
+        let y = garland(u) + 7.0 + (i % 3) as f32 * 2.0;
+        let color = bulbs[i % bulbs.len()];
+        let pulse = 0.65 + 0.35 * (t * 2.0 + i as f32).sin();
+        p.circle_filled(pos2(x, y), 7.0, color.gamma_multiply(0.10 * pulse));
+        p.circle_filled(pos2(x, y), 2.2, color.gamma_multiply(pulse));
     }
 
-    // два шари "блокових" гір
     for (layer, color, base, amp) in [
-        (0u32, Color32::from_rgb(44, 72, 124), 0.70, 120.0),
-        (1u32, Color32::from_rgb(14, 25, 52), 0.82, 80.0),
+        (0u32, Color32::from_rgb(91, 65, 107), 0.71, 116.0),
+        (1u32, Color32::from_rgb(35, 35, 66), 0.82, 78.0),
     ] {
-        let step = 16.0;
         let mut x = 0.0;
         while x < r.width() {
             let u = x / r.width();
             let wave = (u * 7.0 + layer as f32 * 2.3).sin() * 0.55 + (u * 17.0 + layer as f32).sin() * 0.25;
             let y = r.top() + r.height() * base - ((wave + 0.8).max(0.0) * amp * 0.6 / 8.0).floor() * 8.0;
-            let cell = Rect::from_min_max(pos2(r.left() + x, y), pos2((r.left() + x + step).min(r.right()), r.bottom()));
+            let cell = Rect::from_min_max(pos2(r.left() + x, y), pos2((r.left() + x + 16.0).min(r.right()), r.bottom()));
             p.rect_filled(cell, 0.0, color);
-            p.rect_filled(Rect::from_min_size(cell.min, vec2(cell.width(), 4.0)), 0.0, Color32::from_rgba_unmultiplied(190, 225, 255, 110));
-            x += step;
+            p.rect_filled(Rect::from_min_size(cell.min, vec2(cell.width(), 3.0)), 0.0, Color32::from_rgba_unmultiplied(255, 216, 197, 84));
+            x += 16.0;
         }
     }
 
-    for i in 0..110u32 {
+    // Snowy evergreen silhouettes.
+    for i in 0..13 {
+        let u = (i as f32 + 0.35) / 13.0;
+        let x = r.left() + u * r.width() + (i as f32 * 17.0).sin() * 13.0;
+        let ground = r.top() + r.height() * (0.79 + (i % 3) as f32 * 0.025);
+        let height = 42.0 + (i % 4) as f32 * 9.0;
+        let width = height * 0.43;
+        let color = if i % 2 == 0 { Color32::from_rgb(19, 42, 55) } else { Color32::from_rgb(30, 48, 65) };
+        for tier in 0..3 {
+            let y = ground - height + tier as f32 * height * 0.25;
+            let half = width * (1.0 - tier as f32 * 0.23);
+            p.add(egui::Shape::convex_polygon(
+                vec![pos2(x, y), pos2(x - half, y + height * 0.34), pos2(x + half, y + height * 0.34)],
+                color,
+                Stroke::NONE,
+            ));
+        }
+        p.rect_filled(Rect::from_min_size(pos2(x - 2.0, ground - 8.0), vec2(4.0, 8.0)), 1.0, Color32::from_rgb(80, 54, 57));
+    }
+
+    for i in 0..115u32 {
         let h = i.wrapping_mul(2_654_435_761);
         let depth = (h >> 8 & 3) as f32;
         let x = (h % 1000) as f32 / 1000.0 * r.width() + (t * 0.6 + i as f32).sin() * 14.0;
         let y = ((h >> 10) % 1000) as f32 / 1000.0 * r.height() + t * (16.0 + depth * 14.0);
-        let pos = pos2(r.left() + x.rem_euclid(r.width()), r.top() + y % r.height());
-        p.circle_filled(pos, 0.7 + depth * 0.55, Color32::from_white_alpha(40 + depth as u8 * 35));
+        let pos = pos2(r.left() + x.rem_euclid(r.width().max(1.0)), r.top() + y % r.height().max(1.0));
+        p.circle_filled(pos, 0.7 + depth * 0.55, Color32::from_white_alpha(45 + depth as u8 * 38));
     }
 }
-
 fn panel(p: &Painter, r: Rect) {
     p.rect_filled(r.translate(vec2(0.0, 6.0)).expand(2.0), 22.0, Color32::from_black_alpha(45));
     p.rect_filled(r, 20.0, Color32::from_rgba_unmultiplied(16, 28, 58, 188));
@@ -290,7 +337,7 @@ fn panel(p: &Painter, r: Rect) {
 
 /// "Рідкі" краплі, що повільно міняють форму.
 fn liquid(p: &Painter, r: Rect, t: f32) {
-    for (k, color) in [(0.0f32, ACCENT), (1.0, VIOLET), (2.0, Color32::from_rgb(60, 220, 200))] {
+    for (k, color) in [(0.0f32, ACCENT), (1.0, VIOLET), (2.0, Color32::from_rgb(255, 125, 115))] {
         let c = r.center()
             + vec2((t * 0.21 + k * 2.1).cos() * r.width() * 0.33, (t * 0.17 + k * 1.7).sin() * r.height() * 0.3);
         for layer in 0..14 {
@@ -334,8 +381,8 @@ fn play_button(ui: &mut egui::Ui, r: Rect, t: f32) -> bool {
         p.rect_filled(r.expand(i as f32 * 2.4), 18.0 + i as f32 * 2.0, alpha(ACCENT, a as u8));
     }
     // суцільна основа дає заокруглені краї, градієнт лягає між ними
-    let left = mix(Color32::from_rgb(34, 150, 232), Color32::from_rgb(52, 180, 255), h);
-    let right = mix(Color32::from_rgb(112, 82, 232), Color32::from_rgb(140, 108, 255), h);
+    let left = mix(Color32::from_rgb(238, 112, 108), Color32::from_rgb(255, 157, 111), h);
+    let right = mix(Color32::from_rgb(156, 82, 143), Color32::from_rgb(203, 112, 153), h);
     p.rect_filled(Rect::from_min_max(r.min, pos2(r.left() + 36.0, r.bottom())), Rounding { nw: 18.0, sw: 18.0, ne: 0.0, se: 0.0 }, left);
     p.rect_filled(Rect::from_min_max(pos2(r.right() - 36.0, r.top()), r.max), Rounding { ne: 18.0, se: 18.0, nw: 0.0, sw: 0.0 }, right);
     let (a, b) = (r.left() + 36.0, r.right() - 36.0);
@@ -343,7 +390,7 @@ fn play_button(ui: &mut egui::Ui, r: Rect, t: f32) -> bool {
     // значок «play» і напис
     let c = pos2(r.center().x - 62.0, r.center().y);
     p.add(egui::Shape::convex_polygon(vec![c + vec2(-7.0, -11.0), c + vec2(12.0, 0.0), c + vec2(-7.0, 11.0)], Color32::WHITE, Stroke::NONE));
-    p.text(r.center() + vec2(16.0, 0.0), Align2::CENTER_CENTER, "ГРАТИ", heavy(28.0), Color32::WHITE);
+    p.text(r.center() + vec2(16.0, 0.0), Align2::CENTER_CENTER, "PLAY", heavy(28.0), Color32::WHITE);
     resp.on_hover_cursor(egui::CursorIcon::PointingHand).clicked()
 }
 
@@ -412,7 +459,7 @@ impl App {
         p.rect_filled(pill, 13.0, ACCENT.gamma_multiply(0.14));
         p.rect_stroke(pill, 13.0, Stroke::new(1.0_f32, alpha(ACCENT, 90)));
         p.line_segment([pill.left_top() + vec2(14.0, 1.0), pill.right_top() + vec2(-14.0, 1.0)], Stroke::new(1.0_f32, Color32::from_white_alpha(80)));
-        for (i, (tab, label)) in [(Tab::Home, "Головна"), (Tab::Skin, "Скін"), (Tab::Settings, "Налаштування")].into_iter().enumerate() {
+        for (i, (tab, label)) in [(Tab::Home, "Home"), (Tab::Skin, "Skin"), (Tab::Settings, "Settings")].into_iter().enumerate() {
             let r = Rect::from_min_size(side.min + vec2(14.0, 116.0 + i as f32 * 50.0), vec2(side.width() - 28.0, 42.0));
             let resp = ui.interact(r, ui.id().with(label), Sense::click());
             let active = self.tab == tab;
@@ -447,15 +494,15 @@ impl App {
     fn home(&mut self, ui: &mut egui::Ui, tex: &egui::TextureHandle, r: Rect, t: f32) {
         let p = ui.painter().clone();
         let o = r.min;
-        p.text(o + vec2(40.0, 72.0), Align2::LEFT_TOP, "Зимовий сезон", semi(14.0), ACCENT);
-        p.text(o + vec2(38.0, 96.0), Align2::LEFT_TOP, "Готовий\nдо гри?", heavy(46.0), TEXT);
+        p.text(o + vec2(40.0, 72.0), Align2::LEFT_TOP, "WINTER EDITION", semi(14.0), ACCENT);
+        p.text(o + vec2(38.0, 96.0), Align2::LEFT_TOP, "Ready for\na winter run?", heavy(46.0), TEXT);
 
         let card = Rect::from_min_size(o + vec2(40.0, 232.0), vec2(270.0, 72.0));
         panel(&p, card);
         avatar(&p, tex, Rect::from_min_size(card.min + vec2(16.0, 14.0), vec2(44.0, 44.0)));
-        let nick = if self.cfg.nick.is_empty() { "Без ніка" } else { &self.cfg.nick };
+        let nick = if self.cfg.nick.is_empty() { "No username" } else { &self.cfg.nick };
         p.text(card.min + vec2(76.0, 18.0), Align2::LEFT_TOP, nick, semi(17.0), TEXT);
-        p.text(card.min + vec2(76.0, 43.0), Align2::LEFT_TOP, "Натисни, щоб змінити скін", regular(11.0), MUTED);
+        p.text(card.min + vec2(76.0, 43.0), Align2::LEFT_TOP, "Click to customize your skin", regular(11.0), MUTED);
         if ui.interact(card, ui.id().with("card"), Sense::click()).on_hover_cursor(egui::CursorIcon::PointingHand).clicked() {
             self.tab = Tab::Skin;
             self.tab_since = ui.input(|i| i.time);
@@ -463,8 +510,8 @@ impl App {
 
         let mut x = o.x + 40.0;
         for (ok, label) in [
-            (self.forge.is_some(), if self.forge.is_some() { "Forge 1.20.1" } else { "Forge не знайдено" }),
-            (self.installed, if self.installed { "Мод встановлено" } else { "Мод ще не стоїть" }),
+            (self.forge.is_some(), if self.forge.is_some() { "Forge 1.20.1" } else { "Forge not found" }),
+            (self.installed, if self.installed { "Mod installed" } else { "Mod not installed" }),
         ] {
             x += chip(&p, pos2(x, o.y + 320.0), label, if ok { GOOD } else { WARN }) + 8.0;
         }
@@ -486,37 +533,37 @@ impl App {
         let left = Rect::from_min_size(r.min + vec2(32.0, 56.0), vec2(300.0, 510.0));
         panel(&p, left);
         self.model(ui, tex, left.shrink2(vec2(10.0, 30.0)), 11.5, t);
-        p.text(left.center_bottom() - vec2(0.0, 22.0), Align2::CENTER_CENTER, "Крути мишкою", regular(12.0), MUTED);
+        p.text(left.center_bottom() - vec2(0.0, 22.0), Align2::CENTER_CENTER, "Drag to rotate", regular(12.0), MUTED);
 
         let right = Rect::from_min_size(r.min + vec2(352.0, 56.0), vec2(r.width() - 384.0, 510.0));
         panel(&p, right);
         let o = right.min + vec2(28.0, 28.0);
         let w = right.width() - 56.0;
-        p.text(o, Align2::LEFT_TOP, "Твій скін", heavy(24.0), TEXT);
-        p.text(o + vec2(0.0, 48.0), Align2::LEFT_TOP, "Нік у Minecraft", semi(12.0), MUTED);
+        p.text(o, Align2::LEFT_TOP, "Your skin", heavy(24.0), TEXT);
+        p.text(o + vec2(0.0, 48.0), Align2::LEFT_TOP, "Minecraft username", semi(12.0), MUTED);
         ui.put(
             Rect::from_min_size(o + vec2(0.0, 70.0), vec2(w, 40.0)),
             egui::TextEdit::singleline(&mut self.cfg.nick).font(semi(16.0)).margin(vec2(12.0, 10.0)),
         );
-        let label = if self.loading.is_some() { "Завантажую…" } else { "Підтягнути мій скін" };
+        let label = if self.loading.is_some() { "Loading..." } else { "Load skin" };
         if button(ui, Rect::from_min_size(o + vec2(0.0, 122.0), vec2(w, 42.0)), label, true) && self.loading.is_none() {
             self.fetch(ui.ctx());
         }
-        if button(ui, Rect::from_min_size(o + vec2(0.0, 174.0), vec2(w, 42.0)), "Вибрати PNG з компʼютера", false) {
+        if button(ui, Rect::from_min_size(o + vec2(0.0, 174.0), vec2(w, 42.0)), "Choose PNG file", false) {
             #[cfg(windows)]
             if let Some(f) = rfd::FileDialog::new().add_filter("Скін", &["png"]).pick_file() {
                 self.open_file(f);
             }
         }
-        let slim_label = if self.skin.slim { "Руки: тонкі (Alex)" } else { "Руки: звичайні (Steve)" };
+        let slim_label = if self.skin.slim { "Slim arms (Alex)" } else { "Classic arms (Steve)" };
         if button(ui, Rect::from_min_size(o + vec2(0.0, 226.0), vec2(w, 42.0)), slim_label, false) {
             self.skin.slim = !self.skin.slim;
             self.save_skin();
         }
-        p.text(o + vec2(0.0, 290.0), Align2::LEFT_TOP, "Можна просто перетягнути PNG у вікно.\nЦей скін у грі бачиш тільки ти.", regular(12.0), MUTED);
+        p.text(o + vec2(0.0, 290.0), Align2::LEFT_TOP, "You can also drag a PNG into this window.\nOnly you can see this local skin in-game.", regular(12.0), MUTED);
         ui.put(
             Rect::from_min_size(o + vec2(0.0, 342.0), vec2(w, 24.0)),
-            egui::Hyperlink::from_label_and_url("Змінити скін для всіх на minecraft.net", "https://www.minecraft.net/msaprofile/mygames/editskin"),
+            egui::Hyperlink::from_label_and_url("Change your official skin on minecraft.net", "https://www.minecraft.net/msaprofile/mygames/editskin"),
         );
         let galley = p.layout(self.status.0.clone(), semi(13.0), self.status.1, w);
         p.galley(o + vec2(0.0, 400.0), galley, self.status.1);
@@ -528,55 +575,49 @@ impl App {
         panel(&p, card);
         let o = card.min + vec2(28.0, 28.0);
         let w = card.width() - 56.0;
-        p.text(o, Align2::LEFT_TOP, "Налаштування", heavy(24.0), TEXT);
+        p.text(o, Align2::LEFT_TOP, "Settings", heavy(24.0), TEXT);
 
-        p.text(o + vec2(0.0, 52.0), Align2::LEFT_TOP, "Папка .minecraft", semi(12.0), MUTED);
+        p.text(o + vec2(0.0, 52.0), Align2::LEFT_TOP, "Minecraft game folder", semi(12.0), MUTED);
         let edit = ui.put(
             Rect::from_min_size(o + vec2(0.0, 74.0), vec2(w, 38.0)),
             egui::TextEdit::singleline(&mut self.cfg.dir).margin(vec2(12.0, 10.0)),
         );
-        if edit.changed() {
-            self.rescan();
-        }
-        let (text, color) = match &self.forge {
-            Some(name) => (format!("Знайдено версію «{name}»"), GOOD),
-            None => ("Forge 1.20.1 тут не знайдено".to_string(), WARN),
+        if edit.changed() { self.rescan(); }
+        let (found, color) = match &self.forge {
+            Some(name) => (format!("Found Forge version: {name}"), GOOD),
+            None => ("Forge 1.20.1 was not found in this folder".to_owned(), WARN),
         };
-        p.text(o + vec2(0.0, 122.0), Align2::LEFT_TOP, text, semi(12.0), color);
+        p.text(o + vec2(0.0, 122.0), Align2::LEFT_TOP, found, semi(12.0), color);
 
-        p.text(o + vec2(0.0, 168.0), Align2::LEFT_TOP, "Вхід у Microsoft", semi(12.0), MUTED);
-        p.text(
-            o + vec2(0.0, 190.0),
-            Align2::LEFT_TOP,
-            "Перший запуск відкриє офіційну сторінку Microsoft.",
-            regular(12.0),
-            TEXT,
+        p.text(o + vec2(0.0, 162.0), Align2::LEFT_TOP, "Minecraft launcher", semi(12.0), MUTED);
+        ui.put(
+            Rect::from_min_size(o + vec2(0.0, 184.0), vec2(w, 36.0)),
+            egui::TextEdit::singleline(&mut self.cfg.launcher)
+                .hint_text("Blank = official Minecraft Launcher")
+                .margin(vec2(12.0, 9.0)),
         );
-        p.text(
-            o + vec2(0.0, 214.0),
-            Align2::LEFT_TOP,
-            "Пароль вводиться тільки на сайті Microsoft.",
-            regular(12.0),
-            MUTED,
-        );
-        p.text(
-            o + vec2(0.0, 238.0),
-            Align2::LEFT_TOP,
-            "Надалі збережена сесія оновлюватиметься автоматично.",
-            regular(12.0),
-            MUTED,
-        );
-        p.text(o + vec2(0.0, 306.0), Align2::LEFT_TOP, "Памʼять для Minecraft", semi(12.0), MUTED);
-        let slider = ui.put(
-            Rect::from_min_size(o + vec2(0.0, 328.0), vec2(360.0, 24.0)),
-            egui::Slider::new(&mut self.cfg.ram, 2..=16).suffix(" ГБ"),
-        );
-        if slider.changed() {
-            game::save_config(&self.cfg);
+        if button(ui, Rect::from_min_size(o + vec2(0.0, 228.0), vec2(164.0, 36.0)), "Browse launcher...", false) {
+            #[cfg(windows)]
+            if let Some(f) = rfd::FileDialog::new().add_filter("Launcher", &["exe", "jar"]).pick_file() {
+                self.cfg.launcher = f.to_string_lossy().into_owned();
+                game::save_config(&self.cfg);
+            }
         }
-        p.text(o + vec2(0.0, 362.0), Align2::LEFT_TOP, "Моди швидкодії (Embeddium та інші) дають набагато більше FPS", semi(12.0), MUTED);
-        let label = if self.boosting.is_some() { "Качаю…" } else { "Встановити моди на FPS" };
-        if button(ui, Rect::from_min_size(o + vec2(0.0, 384.0), vec2(260.0, 40.0)), label, true) && self.boosting.is_none() {
+        if button(ui, Rect::from_min_size(o + vec2(174.0, 228.0), vec2(130.0, 36.0)), "Save settings", true) {
+            game::save_config(&self.cfg);
+            self.rescan();
+            self.status = ("Settings saved".into(), GOOD);
+        }
+
+        p.text(o + vec2(0.0, 282.0), Align2::LEFT_TOP, "Memory for Minecraft (official launcher profile)", semi(12.0), MUTED);
+        let slider = ui.put(
+            Rect::from_min_size(o + vec2(0.0, 306.0), vec2(360.0, 24.0)),
+            egui::Slider::new(&mut self.cfg.ram, 2..=16).suffix(" GB"),
+        );
+        if slider.changed() { game::save_config(&self.cfg); }
+        p.text(o + vec2(0.0, 340.0), Align2::LEFT_TOP, "Performance mods (Embeddium and others)", semi(12.0), MUTED);
+        let label = if self.boosting.is_some() { "Downloading..." } else { "Install performance mods" };
+        if button(ui, Rect::from_min_size(o + vec2(0.0, 362.0), vec2(260.0, 40.0)), label, true) && self.boosting.is_none() {
             let (tx, rx) = mpsc::channel();
             let (dir, ctx) = (PathBuf::from(&self.cfg.dir), ui.ctx().clone());
             std::thread::spawn(move || {
@@ -584,11 +625,11 @@ impl App {
                 ctx.request_repaint();
             });
             self.boosting = Some(rx);
-            self.status = ("Качаю моди з Modrinth…".into(), MUTED);
+            self.status = ("Downloading performance mods from Modrinth...".into(), MUTED);
         }
         let galley = p.layout(self.status.0.clone(), semi(12.0), self.status.1, w - 280.0);
-        p.galley(o + vec2(276.0, 396.0), galley, self.status.1);
-        p.text(o + vec2(0.0, 440.0), Align2::LEFT_TOP, "У грі: Insert — меню, R — KillAura, C — зум", regular(12.0), MUTED);
+        p.galley(o + vec2(276.0, 374.0), galley, self.status.1);
+        p.text(o + vec2(0.0, 438.0), Align2::LEFT_TOP, "In-game: Insert — menu, R — KillAura, C — zoom", regular(12.0), MUTED);
     }
 }
 
@@ -629,7 +670,7 @@ impl eframe::App for App {
             while let Ok(event) = rx.try_recv() {
                 match event {
                     PlayEvent::Status(message) => {
-                        if message == "Minecraft запущено" {
+                        if message == "Minecraft launcher opened" {
                             self.minimize = true;
                         }
                         self.status = (message, MUTED);
@@ -642,7 +683,7 @@ impl eframe::App for App {
             self.launching = None;
             self.rescan();
             match result {
-                Ok(()) => self.status = ("Minecraft закрито".into(), GOOD),
+                Ok(()) => { self.status = ("Launcher opened. Select Frost Client and press Play.".into(), GOOD); self.minimize = true; },
                 Err(error) => {
                     self.status = (error, BAD);
                     ctx.send_viewport_cmd(egui::ViewportCommand::Minimized(false));
