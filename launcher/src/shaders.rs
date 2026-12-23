@@ -9,18 +9,27 @@ fn config_value(line: &str, key: &str) -> Option<String> {
     (name.trim() == key).then(|| value.trim().to_owned())
 }
 
-fn configure_iris(game_dir: &Path, pack_name: &str) -> Result<(), String> {
+fn configure_oculus(game_dir: &Path, pack_name: &str) -> Result<(), String> {
     let config_dir = game_dir.join("config");
     fs::create_dir_all(&config_dir).map_err(|e| e.to_string())?;
 
-    // Oculus 1.8.0 reads config/iris.properties. Migrate the old Frost Client
-    // config filename if it exists, without discarding user-defined options.
-    let path = config_dir.join("iris.properties");
-    let legacy_path = config_dir.join("oculus.properties");
-    let migrating_legacy = !path.exists() && legacy_path.exists();
-    let source = fs::read_to_string(&path)
-        .or_else(|_| fs::read_to_string(&legacy_path))
-        .unwrap_or_default();
+    // Oculus 1.20.1 reads config/oculus.properties (not iris.properties).
+    // Migrate the toggle written by the earlier Frost build, which used the
+    // wrong filename, while keeping every setting in the real Oculus file.
+    let path = config_dir.join("oculus.properties");
+    let legacy_path = config_dir.join("iris.properties");
+    let legacy_source = fs::read_to_string(&legacy_path).unwrap_or_default();
+    let is_old_frost_file = legacy_source.contains("Frost Client shader toggle");
+    let legacy_enabled = if is_old_frost_file {
+        legacy_source.lines().find_map(|line| config_value(line, "enableShaders"))
+    } else {
+        None
+    };
+    let mut source = fs::read_to_string(&path).unwrap_or_default();
+    let migrating_legacy = source.is_empty() && is_old_frost_file;
+    if migrating_legacy {
+        source = legacy_source.clone();
+    }
 
     let mut lines: Vec<String> = Vec::new();
     let mut has_pack = false;
@@ -32,8 +41,6 @@ fn configure_iris(game_dir: &Path, pack_name: &str) -> Result<(), String> {
         if let Some(value) = config_value(line, "shaderPack") {
             has_pack = true;
             let lower = value.to_ascii_lowercase();
-            // Replace only the old Frost MakeUp default. Keep any pack the
-            // user selected manually.
             if value.is_empty() || lower.contains("makeup") {
                 lines.push(format!("shaderPack={pack_name}"));
             } else {
@@ -41,11 +48,13 @@ fn configure_iris(game_dir: &Path, pack_name: &str) -> Result<(), String> {
             }
         } else if config_value(line, "enableShaders").is_some() {
             has_enabled = true;
-            lines.push(line.to_owned());
+            if let Some(enabled) = &legacy_enabled {
+                lines.push(format!("enableShaders={enabled}"));
+            } else {
+                lines.push(line.to_owned());
+            }
         } else if let Some(value) = config_value(line, "maxShadowRenderDistance") {
             has_shadow_distance = true;
-            // The old Frost default was 8. Use a lighter 4-chunk default
-            // when migrating that generated value, but preserve custom values.
             if migrating_legacy && value == "8" {
                 lines.push("maxShadowRenderDistance=4".to_owned());
             } else {
@@ -63,20 +72,23 @@ fn configure_iris(game_dir: &Path, pack_name: &str) -> Result<(), String> {
         lines.push(format!("shaderPack={pack_name}"));
     }
     if !has_enabled {
-        lines.push("enableShaders=true".to_owned());
+        lines.push(format!("enableShaders={}", legacy_enabled.as_deref().unwrap_or("true")));
     }
     if !has_shadow_distance {
-        // Conservative shadow distance for integrated graphics.
         lines.push("maxShadowRenderDistance=4".to_owned());
     }
     if !has_color_space {
         lines.push("colorSpace=SRGB".to_owned());
     }
 
-    fs::write(path, format!("{}\n", lines.join("\n")))
-        .map_err(|e| format!("Could not configure Oculus/Iris: {e}"))
-}
+    fs::write(&path, format!("{}\n", lines.join("\n")))
+        .map_err(|e| format!("Could not configure Oculus: {e}"))?;
 
+    if is_old_frost_file {
+        fs::remove_file(&legacy_path).map_err(|e| format!("Could not remove obsolete Frost shader config: {e}"))?;
+    }
+    Ok(())
+}
 fn download_shader_pack(game_dir: &Path) -> Result<String, String> {
     let endpoint = format!("https://api.modrinth.com/v2/project/{PROJECT}/version");
     let agent = ureq::AgentBuilder::new()
@@ -156,9 +168,9 @@ pub fn install(game_dir: &Path) -> Result<String, String> {
         Some(name) => name,
         None => download_shader_pack(game_dir)?,
     };
-    configure_iris(game_dir, &pack_name)?;
+    configure_oculus(game_dir, &pack_name)?;
 
-    Ok(format!("{mods_message}. E-LITE: {pack_name}; shaders can be switched in Frost menu (restart required)."))
+    Ok(format!("{mods_message}. E-LITE: {pack_name}; shaders can be toggled live in Frost menu."))
 }
 
 #[cfg(test)]
@@ -166,38 +178,45 @@ mod tests {
     use super::*;
 
     #[test]
-    fn migrates_legacy_config_and_preserves_shader_off_and_custom_options() {
-        let dir = std::env::temp_dir().join(format!("frost-iris-{}", std::process::id()));
-        let config = dir.join("config");
-        fs::create_dir_all(&config).unwrap();
-        fs::write(
-            config.join("oculus.properties"),
-            "shaderPack=MakeUp - Ultra Fast.zip\nenableShaders=false\nmaxShadowRenderDistance=8\ncustomOption=keep\n",
-        ).unwrap();
-
-        configure_iris(&dir, "E-LITE shaders 5.1.zip").unwrap();
-        let result = fs::read_to_string(config.join("iris.properties")).unwrap();
-        assert!(result.contains("shaderPack=E-LITE shaders 5.1.zip"));
-        assert!(result.contains("enableShaders=false"));
-        assert!(result.contains("maxShadowRenderDistance=4"));
-        assert!(result.contains("customOption=keep"));
-        fs::remove_dir_all(dir).unwrap();
-    }
-
-    #[test]
-    fn preserves_custom_shader_pack_and_user_settings() {
-        let dir = std::env::temp_dir().join(format!("frost-iris-custom-{}", std::process::id()));
+    fn migrates_wrong_frost_config_and_preserves_shader_off() {
+        let dir = std::env::temp_dir().join(format!("frost-oculus-{}", std::process::id()));
         let config = dir.join("config");
         fs::create_dir_all(&config).unwrap();
         fs::write(
             config.join("iris.properties"),
-            "shaderPack=MyCustomShader.zip\nenableShaders=true\nmaxShadowRenderDistance=12\n",
+            "#Frost Client shader toggle (restart Minecraft to apply)\nshaderPack=MakeUp - Ultra Fast.zip\nenableShaders=false\nmaxShadowRenderDistance=8\ncustomOption=keep\n",
         ).unwrap();
 
-        configure_iris(&dir, "E-LITE shaders 5.1.zip").unwrap();
-        let result = fs::read_to_string(config.join("iris.properties")).unwrap();
+        configure_oculus(&dir, "E-LITE shaders 5.1.zip").unwrap();
+        let result = fs::read_to_string(config.join("oculus.properties")).unwrap();
+        assert!(result.contains("shaderPack=E-LITE shaders 5.1.zip"));
+        assert!(result.contains("enableShaders=false"));
+        assert!(result.contains("maxShadowRenderDistance=4"));
+        assert!(result.contains("customOption=keep"));
+        assert!(!config.join("iris.properties").exists());
+        fs::remove_dir_all(dir).unwrap();
+    }
+
+    #[test]
+    fn preserves_custom_pack_and_shadow_settings_while_migrating_toggle() {
+        let dir = std::env::temp_dir().join(format!("frost-oculus-custom-{}", std::process::id()));
+        let config = dir.join("config");
+        fs::create_dir_all(&config).unwrap();
+        fs::write(
+            config.join("oculus.properties"),
+            "shaderPack=MyCustomShader.zip\nenableShaders=true\nmaxShadowRenderDistance=12\n",
+        ).unwrap();
+        fs::write(
+            config.join("iris.properties"),
+            "#Frost Client shader toggle (restart Minecraft to apply)\nenableShaders=false\n",
+        ).unwrap();
+
+        configure_oculus(&dir, "E-LITE shaders 5.1.zip").unwrap();
+        let result = fs::read_to_string(config.join("oculus.properties")).unwrap();
         assert!(result.contains("shaderPack=MyCustomShader.zip"));
+        assert!(result.contains("enableShaders=false"));
         assert!(result.contains("maxShadowRenderDistance=12"));
+        assert!(!config.join("iris.properties").exists());
         fs::remove_dir_all(dir).unwrap();
     }
 }
